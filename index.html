@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alpha Spectrum — Cartographie des Institutions</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #0a0a1a;
+    color: #e0e0f0;
+    min-height: 100vh;
+  }
+
+  /* NAV TABS */
+  .nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,26,0.95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center;
+    padding: 0 2rem;
+    gap: 0;
+  }
+  .nav-brand {
+    font-weight: 700; font-size: 0.85rem;
+    color: #8b8bff;
+    margin-right: 2rem;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+  .nav-tabs { display: flex; gap: 0; }
+  .nav-tab {
+    padding: 1rem 1.4rem;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: #888;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .nav-tab:hover { color: #bbb; }
+  .nav-tab.active { color: #8b8bff; border-bottom-color: #8b8bff; }
+
+  /* VIEWS */
+  .view { display: none; padding: 2rem; max-width: 1400px; margin: 0 auto; }
+  .view.active { display: block; }
+  .view-title {
+    font-size: 1.6rem; font-weight: 700;
+    margin-bottom: 0.4rem;
+    color: #fff;
+  }
+  .view-subtitle {
+    font-size: 0.9rem; color: #666;
+    margin-bottom: 2rem;
+  }
+
+  /* SVG CONTAINER */
+  .svg-container {
+    width: 100%;
+    overflow-x: auto;
+    background: rgba(255,255,255,0.02);
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 1.5rem;
+  }
+  .svg-container svg {
+    display: block;
+    margin: 0 auto;
+  }
+
+  /* LEGEND */
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 1.2rem;
+    margin-top: 1.5rem;
+    padding: 1rem 1.5rem;
+    background: rgba(255,255,255,0.03);
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.78rem; color: #999; }
+  .legend-dot {
+    width: 12px; height: 12px; border-radius: 3px;
+  }
+  .legend-line {
+    width: 28px; height: 3px; border-radius: 2px;
+  }
+
+  /* TOOLTIP */
+  .tooltip-box {
+    position: fixed;
+    background: rgba(20,20,40,0.97);
+    border: 1px solid rgba(139,139,255,0.3);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    max-width: 320px;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: #ccc;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 200;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  .tooltip-box.show { opacity: 1; }
+  .tooltip-box h4 { color: #8b8bff; margin-bottom: 0.4rem; font-size: 0.9rem; }
+  .tooltip-box .tt-role { color: #aaa; font-style: italic; margin-bottom: 0.4rem; }
+  .tooltip-box .tt-detail { color: #ddd; }
+
+  /* NODE STYLES IN SVG */
+  .node { cursor: pointer; transition: transform 0.15s; }
+  .node:hover { filter: brightness(1.2); }
+  .node rect, .node ellipse { transition: stroke-width 0.15s; }
+  .node:hover rect, .node:hover ellipse { stroke-width: 3; }
+
+  /* FLOW ARROW */
+  .flow-line { transition: opacity 0.15s; }
+
+  /* INFO CARDS for detail views */
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.2rem;
+    margin-top: 1.5rem;
+  }
+  .detail-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 1.2rem 1.4rem;
+    transition: border-color 0.2s;
+  }
+  .detail-card:hover { border-color: rgba(139,139,255,0.3); }
+  .detail-card h3 {
+    font-size: 0.95rem; font-weight: 600; color: #8b8bff;
+    margin-bottom: 0.5rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .detail-card .card-icon { font-size: 1.1rem; }
+  .detail-card p { font-size: 0.82rem; color: #aaa; line-height: 1.55; margin-bottom: 0.6rem; }
+  .detail-card .card-flows {
+    margin-top: 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .card-flow {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.78rem; color: #999;
+    padding: 0.2rem 0;
+  }
+  .card-flow .arrow { color: #8b8bff; font-weight: 600; }
+  .card-flow .target { color: #ccc; }
+
+  /* COLLAPSIBLE DOC VIEWS */
+  .doc-toc {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 2rem;
+    margin-top: 1rem;
+  }
+  .doc-sidebar {
+    position: sticky; top: 60px; align-self: start;
+    max-height: calc(100vh - 80px); overflow-y: auto;
+    padding-right: 1rem;
+    border-right: 1px solid rgba(255,255,255,0.06);
+  }
+  .doc-sidebar a {
+    display: block; padding: 0.4rem 0.6rem; margin: 0.15rem 0;
+    font-size: 0.8rem; color: #888; text-decoration: none;
+    border-radius: 6px; transition: all 0.15s;
+  }
+  .doc-sidebar a:hover { color: #bbb; background: rgba(255,255,255,0.04); }
+  .doc-sidebar a.active { color: #8b8bff; background: rgba(139,139,255,0.1); }
+  .doc-sidebar .toc-h1 { font-weight: 600; color: #aaa; margin-top: 0.5rem; }
+  .doc-sidebar .toc-h2 { padding-left: 1.2rem; font-size: 0.75rem; }
+  .doc-content { min-width: 0; }
+  .doc-section {
+    margin-bottom: 1.5rem;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .doc-section-header {
+    padding: 0.8rem 1.2rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.03);
+    transition: background 0.15s;
+    user-select: none;
+  }
+  .doc-section-header:hover { background: rgba(255,255,255,0.06); }
+  .doc-section-header h3 {
+    font-size: 0.95rem; font-weight: 600; color: #8b8bff;
+  }
+  .doc-section-header .chevron {
+    font-size: 0.8rem; color: #666;
+    transition: transform 0.2s;
+  }
+  .doc-section-header.open .chevron { transform: rotate(90deg); }
+  .doc-section-body {
+    display: none;
+    padding: 1rem 1.4rem;
+    font-size: 0.85rem; line-height: 1.7; color: #bbb;
+  }
+  .doc-section-body.open { display: block; }
+  .doc-section-body p { margin-bottom: 0.6rem; }
+  .doc-section-body ul { margin: 0.4rem 0 0.8rem 1.2rem; }
+  .doc-section-body li { margin-bottom: 0.3rem; }
+  .doc-section-body strong { color: #ddd; }
+  .doc-section-body .article-title {
+    color: #8b8bff; font-weight: 600; font-size: 0.88rem;
+    margin-top: 0.8rem; margin-bottom: 0.3rem;
+  }
+
+  /* INFO BOX for social view */
+  .info-box {
+    margin-top: 1.5rem;
+    padding: 1.4rem 1.6rem;
+    background: rgba(204,136,51,0.06);
+    border: 1px solid rgba(204,136,51,0.25);
+    border-left: 4px solid #cc8833;
+    border-radius: 10px;
+  }
+  .info-box h3 { color: #cc8833; font-size: 1rem; margin-bottom: 0.8rem; }
+  .info-box p { font-size: 0.85rem; color: #bbb; line-height: 1.6; margin-bottom: 0.5rem; }
+  .info-box .highlight { color: #ddd; font-weight: 500; }
+  .info-box-red {
+    margin-top: 1rem;
+    padding: 1.4rem 1.6rem;
+    background: rgba(204,68,68,0.06);
+    border: 1px solid rgba(204,68,68,0.25);
+    border-left: 4px solid #cc4444;
+    border-radius: 10px;
+  }
+  .info-box-red h3 { color: #cc4444; font-size: 1rem; margin-bottom: 0.8rem; }
+  .info-box-red p { font-size: 0.85rem; color: #bbb; line-height: 1.6; margin-bottom: 0.5rem; }
+  .info-box-blue {
+    margin-top: 1rem;
+    padding: 1.4rem 1.6rem;
+    background: rgba(88,88,204,0.06);
+    border: 1px solid rgba(88,88,204,0.25);
+    border-left: 4px solid #5858cc;
+    border-radius: 10px;
+  }
+  .info-box-blue h3 { color: #5858cc; font-size: 1rem; margin-bottom: 0.8rem; }
+  .info-box-blue p { font-size: 0.85rem; color: #bbb; line-height: 1.6; margin-bottom: 0.5rem; }
+
+  /* Mobile */
+  @media (max-width: 768px) {
+    .nav { padding: 0 0.8rem; overflow-x: auto; }
+    .nav-tab { padding: 0.8rem 1rem; font-size: 0.75rem; }
+    .view { padding: 1rem; }
+    .svg-container { padding: 0.5rem; }
+    .doc-toc { grid-template-columns: 1fr; }
+    .doc-sidebar { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-brand">ALPHA SPECTRUM<span style="display:block;font-size:0.55rem;font-weight:400;color:#6666aa;letter-spacing:0.08em;margin-top:1px;">Vivre libre ou mourir pour l'etre</span></div>
+  <div class="nav-tabs">
+    <div class="nav-tab active" data-view="macro">Vue Macro</div>
+    <div class="nav-tab" data-view="politique">Politique</div>
+    <div class="nav-tab" data-view="financier">Financier</div>
+    <div class="nav-tab" data-view="controle">Controle</div>
+    <div class="nav-tab" data-view="justice">Justice</div>
+    <div class="nav-tab" data-view="social">Social</div>
+    <div class="nav-tab" data-view="constitution">Constitution</div>
+    <div class="nav-tab" data-view="charte">Charte</div>
+  </div>
+</nav>
+
+<div class="tooltip-box" id="tooltip"></div>
+
+<!-- ============ VUE MACRO ============ -->
+<div class="view active" id="view-macro">
+  <div class="view-title">Vue d'ensemble</div>
+  <div class="view-subtitle">Les institutions d'Alpha Spectrum et leurs flux principaux</div>
+
+  <div class="svg-container">
+    <svg viewBox="0 0 1200 900" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrowBlue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6" fill="#5858cc" />
+        </marker>
+        <marker id="arrowGreen" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6" fill="#3a9a5a" />
+        </marker>
+        <marker id="arrowOrange" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6" fill="#cc8833" />
+        </marker>
+        <marker id="arrowRed" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6" fill="#cc4444" />
+        </marker>
+        <marker id="arrowPurple" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6" fill="#9955cc" />
+        </marker>
+      </defs>
+
+      <!-- BACKGROUND ZONES -->
+      <!-- Sovereignty zone -->
+      <rect x="30" y="20" width="1140" height="120" rx="12" fill="rgba(88,88,204,0.06)" stroke="rgba(88,88,204,0.15)" stroke-dasharray="6,4"/>
+      <text x="50" y="48" fill="#5858cc" font-size="11" font-weight="600" opacity="0.6">SOUVERAINETE DU PEUPLE</text>
+
+      <!-- Control zone -->
+      <rect x="30" y="155" width="560" height="310" rx="12" fill="rgba(204,136,51,0.04)" stroke="rgba(204,136,51,0.12)" stroke-dasharray="6,4"/>
+      <text x="50" y="180" fill="#cc8833" font-size="11" font-weight="600" opacity="0.6">INSTITUTIONS DE CONTROLE ET MEDIATION</text>
+
+      <!-- Execution zone -->
+      <rect x="610" y="155" width="560" height="310" rx="12" fill="rgba(58,154,90,0.04)" stroke="rgba(58,154,90,0.12)" stroke-dasharray="6,4"/>
+      <text x="630" y="180" fill="#3a9a5a" font-size="11" font-weight="600" opacity="0.6">EXECUTION ET SERVICES</text>
+
+      <!-- Financial zone -->
+      <rect x="30" y="480" width="1140" height="260" rx="12" fill="rgba(153,85,204,0.04)" stroke="rgba(153,85,204,0.12)" stroke-dasharray="6,4"/>
+      <text x="50" y="508" fill="#9955cc" font-size="11" font-weight="600" opacity="0.6">SYSTEME FINANCIER (BNO)</text>
+
+      <!-- Social base -->
+      <rect x="30" y="760" width="1140" height="120" rx="12" fill="rgba(204,68,68,0.04)" stroke="rgba(204,68,68,0.12)" stroke-dasharray="6,4"/>
+      <text x="50" y="788" fill="#cc4444" font-size="11" font-weight="600" opacity="0.6">SOCLE SOCIAL</text>
+
+      <!-- ===== NODES ===== -->
+
+      <!-- LE PEUPLE -->
+      <g class="node" data-id="peuple">
+        <rect x="420" y="50" width="360" height="65" rx="10" fill="rgba(88,88,204,0.15)" stroke="#5858cc" stroke-width="2"/>
+        <text x="600" y="78" text-anchor="middle" fill="#8b8bff" font-size="16" font-weight="700">LE PEUPLE</text>
+        <text x="600" y="98" text-anchor="middle" fill="#8888bb" font-size="11">Source unique du pouvoir — Vote les lois</text>
+      </g>
+
+      <!-- COLLEGE DES SAGES -->
+      <g class="node" data-id="sages">
+        <rect x="55" y="200" width="230" height="55" rx="8" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="170" y="224" text-anchor="middle" fill="#cc8833" font-size="13" font-weight="600">College des Sages</text>
+        <text x="170" y="242" text-anchor="middle" fill="#aa8855" font-size="10">Alerte, eclairage — 7 ans</text>
+      </g>
+
+      <!-- ACI -->
+      <g class="node" data-id="aci">
+        <rect x="310" y="200" width="260" height="55" rx="8" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="440" y="224" text-anchor="middle" fill="#cc8833" font-size="13" font-weight="600">Autorite Civile Independante</text>
+        <text x="440" y="242" text-anchor="middle" fill="#aa8855" font-size="10">Secret d'Etat, enquetes — 5 ans</text>
+      </g>
+
+      <!-- ENTITE MEDIATRICE -->
+      <g class="node" data-id="mediatrice">
+        <rect x="55" y="280" width="230" height="55" rx="8" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="170" y="304" text-anchor="middle" fill="#cc8833" font-size="13" font-weight="600">Entite Mediatrice</text>
+        <text x="170" y="322" text-anchor="middle" fill="#aa8855" font-size="10">Mediation, diagnostic — 5 ans</text>
+      </g>
+
+      <!-- AUTORITE TECHNIQUE -->
+      <g class="node" data-id="techaudit">
+        <rect x="310" y="280" width="260" height="55" rx="8" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="440" y="304" text-anchor="middle" fill="#cc8833" font-size="13" font-weight="600">Autorite Technique & Audit</text>
+        <text x="440" y="322" text-anchor="middle" fill="#aa8855" font-size="10">Protocole DAO, code public — 3 ans</text>
+      </g>
+
+      <!-- ACADEMIE CIVIQUE -->
+      <g class="node" data-id="academie">
+        <rect x="130" y="370" width="230" height="55" rx="8" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="245" y="394" text-anchor="middle" fill="#cc8833" font-size="13" font-weight="600">Academie Civique</text>
+        <text x="245" y="412" text-anchor="middle" fill="#aa8855" font-size="10">Formation + tirages — 5 ans</text>
+      </g>
+
+      <!-- GARDIENS NATURE -->
+      <g class="node" data-id="gardiens">
+        <rect x="385" y="370" width="190" height="55" rx="8" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="480" y="394" text-anchor="middle" fill="#cc8833" font-size="13" font-weight="600">Gardiens de la Nature</text>
+        <text x="480" y="412" text-anchor="middle" fill="#aa8855" font-size="10">Droits de la nature — 5 ans</text>
+      </g>
+
+      <!-- GOUVERNEMENT -->
+      <g class="node" data-id="gouvernement">
+        <rect x="635" y="200" width="230" height="55" rx="8" fill="rgba(58,154,90,0.15)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="750" y="224" text-anchor="middle" fill="#3a9a5a" font-size="13" font-weight="600">Gouvernement elu</text>
+        <text x="750" y="242" text-anchor="middle" fill="#559966" font-size="10">Execute les lois — 4 ans</text>
+      </g>
+
+      <!-- JUSTICE -->
+      <g class="node" data-id="justice">
+        <rect x="895" y="200" width="250" height="55" rx="8" fill="rgba(58,154,90,0.15)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="1020" y="224" text-anchor="middle" fill="#3a9a5a" font-size="13" font-weight="600">Justice</text>
+        <text x="1020" y="242" text-anchor="middle" fill="#559966" font-size="10">Independante, hybride</text>
+      </g>
+
+      <!-- POLICE -->
+      <g class="node" data-id="police">
+        <rect x="895" y="280" width="250" height="55" rx="8" fill="rgba(58,154,90,0.15)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="1020" y="304" text-anchor="middle" fill="#3a9a5a" font-size="13" font-weight="600">Police nationale</text>
+        <text x="1020" y="322" text-anchor="middle" fill="#559966" font-size="10">Cadre predefini par le Peuple</text>
+      </g>
+
+      <!-- AUTORITE REGULATION -->
+      <g class="node" data-id="regulation">
+        <rect x="635" y="280" width="230" height="55" rx="8" fill="rgba(58,154,90,0.15)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="750" y="304" text-anchor="middle" fill="#3a9a5a" font-size="13" font-weight="600">Autorite de Regulation</text>
+        <text x="750" y="322" text-anchor="middle" fill="#559966" font-size="10">Anti-monopole, Gateways</text>
+      </g>
+
+      <!-- ESPACES CIVIQUES -->
+      <g class="node" data-id="espaces">
+        <rect x="635" y="370" width="230" height="55" rx="8" fill="rgba(58,154,90,0.15)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="750" y="394" text-anchor="middle" fill="#3a9a5a" font-size="13" font-weight="600">Espaces Civiques</text>
+        <text x="750" y="412" text-anchor="middle" fill="#559966" font-size="10">Debat, information, vote</text>
+      </g>
+
+      <!-- EDUCATION -->
+      <g class="node" data-id="education">
+        <rect x="895" y="370" width="250" height="55" rx="8" fill="rgba(58,154,90,0.15)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="1020" y="394" text-anchor="middle" fill="#3a9a5a" font-size="13" font-weight="600">Systeme educatif</text>
+        <text x="1020" y="412" text-anchor="middle" fill="#559966" font-size="10">Pensee critique, citoyennete</text>
+      </g>
+
+      <!-- BNO -->
+      <g class="node" data-id="bno">
+        <rect x="150" y="530" width="260" height="65" rx="10" fill="rgba(153,85,204,0.12)" stroke="#9955cc" stroke-width="2"/>
+        <text x="280" y="558" text-anchor="middle" fill="#9955cc" font-size="15" font-weight="700">BNO (Coeur)</text>
+        <text x="280" y="578" text-anchor="middle" fill="#886699" font-size="10">Stockage pur — Sanctuaire</text>
+      </g>
+
+      <!-- PROTOCOLE DAO -->
+      <g class="node" data-id="dao">
+        <rect x="470" y="530" width="260" height="65" rx="10" fill="rgba(153,85,204,0.12)" stroke="#9955cc" stroke-width="2"/>
+        <text x="600" y="558" text-anchor="middle" fill="#9955cc" font-size="15" font-weight="700">Protocole DAO</text>
+        <text x="600" y="578" text-anchor="middle" fill="#886699" font-size="10">Validation, prelevement, detection</text>
+      </g>
+
+      <!-- GATEWAYS -->
+      <g class="node" data-id="gateways">
+        <rect x="790" y="530" width="260" height="65" rx="10" fill="rgba(153,85,204,0.12)" stroke="#9955cc" stroke-width="2"/>
+        <text x="920" y="558" text-anchor="middle" fill="#9955cc" font-size="15" font-weight="700">Gateways</text>
+        <text x="920" y="578" text-anchor="middle" fill="#886699" font-size="10">Interface monde reel — Concurrence</text>
+      </g>
+
+      <!-- PROTOCOLE DEMOCRATIQUE -->
+      <g class="node" data-id="protodemo">
+        <rect x="300" y="640" width="260" height="55" rx="8" fill="rgba(88,88,204,0.1)" stroke="#5858cc" stroke-width="1.5"/>
+        <text x="430" y="664" text-anchor="middle" fill="#5858cc" font-size="13" font-weight="600">Protocole Democratique</text>
+        <text x="430" y="682" text-anchor="middle" fill="#6666aa" font-size="10">Votes, delegations — Separe du DAO</text>
+      </g>
+
+      <!-- INSTITUTIONS CREDIT -->
+      <g class="node" data-id="credit">
+        <rect x="640" y="640" width="240" height="55" rx="8" fill="rgba(153,85,204,0.08)" stroke="#9955cc" stroke-width="1"/>
+        <text x="760" y="664" text-anchor="middle" fill="#9955cc" font-size="13" font-weight="600">Institutions de credit</text>
+        <text x="760" y="682" text-anchor="middle" fill="#886699" font-size="10">Prets — Separees de la BNO</text>
+      </g>
+
+      <!-- SOCLE VITAL -->
+      <g class="node" data-id="socle">
+        <rect x="150" y="790" width="300" height="55" rx="10" fill="rgba(204,68,68,0.12)" stroke="#cc4444" stroke-width="2"/>
+        <text x="300" y="814" text-anchor="middle" fill="#cc4444" font-size="15" font-weight="700">Socle vital</text>
+        <text x="300" y="832" text-anchor="middle" fill="#aa5555" font-size="10">Urgences, dignite, education — Inconditionnel</text>
+      </g>
+
+      <!-- SOLIDARITE -->
+      <g class="node" data-id="solidarite">
+        <rect x="500" y="790" width="280" height="55" rx="10" fill="rgba(204,68,68,0.12)" stroke="#cc4444" stroke-width="1.5"/>
+        <text x="640" y="814" text-anchor="middle" fill="#cc4444" font-size="14" font-weight="600">Solidarite structurelle</text>
+        <text x="640" y="832" text-anchor="middle" fill="#aa5555" font-size="10">Assurance d'Etat payante</text>
+      </g>
+
+      <!-- FORCES DEFENSE -->
+      <g class="node" data-id="defense">
+        <rect x="830" y="790" width="260" height="55" rx="10" fill="rgba(204,68,68,0.08)" stroke="#cc4444" stroke-width="1"/>
+        <text x="960" y="814" text-anchor="middle" fill="#cc4444" font-size="14" font-weight="600">Forces de defense</text>
+        <text x="960" y="832" text-anchor="middle" fill="#aa5555" font-size="10">Usage encadre par le Peuple</text>
+      </g>
+
+      <!-- ===== FLOW ARROWS ===== -->
+
+      <!-- Peuple -> Gouvernement (elit) -->
+      <line x1="600" y1="115" x2="750" y2="200" stroke="#5858cc" stroke-width="1.8" marker-end="url(#arrowBlue)" opacity="0.7" class="flow-line"/>
+      <text x="695" y="155" fill="#5858cc" font-size="9" opacity="0.8" transform="rotate(-25,695,155)">elit</text>
+
+      <!-- Peuple -> Protocole Demo (vote) -->
+      <line x1="500" y1="115" x2="430" y2="640" stroke="#5858cc" stroke-width="1.5" marker-end="url(#arrowBlue)" opacity="0.4" stroke-dasharray="6,4" class="flow-line"/>
+      <text x="445" y="400" fill="#5858cc" font-size="9" opacity="0.6">vote</text>
+
+      <!-- Peuple -> Espaces Civiques -->
+      <line x1="650" y1="115" x2="750" y2="370" stroke="#5858cc" stroke-width="1.2" marker-end="url(#arrowBlue)" opacity="0.4" stroke-dasharray="6,4" class="flow-line"/>
+
+      <!-- Academie -> toutes institutions (forme) -->
+      <line x1="245" y1="370" x2="170" y2="255" stroke="#cc8833" stroke-width="1" marker-end="url(#arrowOrange)" opacity="0.35" stroke-dasharray="4,3" class="flow-line"/>
+      <line x1="245" y1="370" x2="440" y2="335" stroke="#cc8833" stroke-width="1" marker-end="url(#arrowOrange)" opacity="0.35" stroke-dasharray="4,3" class="flow-line"/>
+      <text x="200" y="350" fill="#cc8833" font-size="8" opacity="0.5">forme</text>
+
+      <!-- College des Sages -> Peuple (alerte) -->
+      <line x1="170" y1="200" x2="480" y2="115" stroke="#cc8833" stroke-width="1.5" marker-end="url(#arrowOrange)" opacity="0.6" class="flow-line"/>
+      <text x="290" y="145" fill="#cc8833" font-size="9" opacity="0.7">alerte</text>
+
+      <!-- Mediatrice -> Justice (si echec mediation) -->
+      <line x1="285" y1="307" x2="895" y2="227" stroke="#cc8833" stroke-width="1.2" marker-end="url(#arrowOrange)" opacity="0.4" stroke-dasharray="5,3" class="flow-line"/>
+      <text x="580" y="258" fill="#cc8833" font-size="8" opacity="0.5">si echec</text>
+
+      <!-- Mediatrice -> Peuple (voix) -->
+      <line x1="120" y1="280" x2="480" y2="115" stroke="#cc8833" stroke-width="1" marker-end="url(#arrowOrange)" opacity="0.35" stroke-dasharray="4,3" class="flow-line"/>
+
+      <!-- Gouvernement -> services -->
+      <line x1="750" y1="255" x2="750" y2="370" stroke="#3a9a5a" stroke-width="1.2" marker-end="url(#arrowGreen)" opacity="0.5" class="flow-line"/>
+      <text x="760" y="340" fill="#3a9a5a" font-size="8" opacity="0.6">gere</text>
+
+      <!-- Justice -> Police (controle) -->
+      <line x1="1020" y1="255" x2="1020" y2="280" stroke="#3a9a5a" stroke-width="1.5" marker-end="url(#arrowGreen)" opacity="0.6" class="flow-line"/>
+
+      <!-- Justice -> DAO (ordonnance) -->
+      <line x1="960" y1="255" x2="660" y2="530" stroke="#9955cc" stroke-width="1.3" marker-end="url(#arrowPurple)" opacity="0.5" class="flow-line"/>
+      <text x="830" y="410" fill="#9955cc" font-size="8" opacity="0.6">ordonnance</text>
+
+      <!-- ACI -> Sages (supervise secret) -->
+      <line x1="370" y1="227" x2="285" y2="227" stroke="#cc8833" stroke-width="1" opacity="0.3" stroke-dasharray="3,3" class="flow-line"/>
+
+      <!-- Regulation -> Justice (saisit) -->
+      <line x1="865" y1="307" x2="895" y2="227" stroke="#3a9a5a" stroke-width="1.2" marker-end="url(#arrowGreen)" opacity="0.5" class="flow-line"/>
+      <text x="890" y="275" fill="#3a9a5a" font-size="8" opacity="0.6">saisit</text>
+
+      <!-- Regulation -> Gateways (audite) -->
+      <line x1="810" y1="335" x2="880" y2="530" stroke="#3a9a5a" stroke-width="1" marker-end="url(#arrowGreen)" opacity="0.35" stroke-dasharray="4,3" class="flow-line"/>
+
+      <!-- TechAudit -> DAO (maintient/audite) -->
+      <line x1="440" y1="335" x2="540" y2="530" stroke="#cc8833" stroke-width="1.5" marker-end="url(#arrowOrange)" opacity="0.5" class="flow-line"/>
+      <text x="465" y="445" fill="#cc8833" font-size="8" opacity="0.6">maintient / audite</text>
+
+      <!-- BNO <-> DAO <-> Gateways -->
+      <line x1="410" y1="562" x2="470" y2="562" stroke="#9955cc" stroke-width="2.5" marker-end="url(#arrowPurple)" opacity="0.8" class="flow-line"/>
+      <line x1="730" y1="562" x2="790" y2="562" stroke="#9955cc" stroke-width="2.5" marker-end="url(#arrowPurple)" opacity="0.8" class="flow-line"/>
+
+      <!-- DAO -> Socle (prelevement) -->
+      <line x1="530" y1="595" x2="380" y2="790" stroke="#cc4444" stroke-width="1.8" marker-end="url(#arrowRed)" opacity="0.6" class="flow-line"/>
+      <text x="430" y="710" fill="#cc4444" font-size="9" opacity="0.7">prelevement auto</text>
+
+      <!-- Socle -> services -->
+      <line x1="300" y1="790" x2="170" y2="335" stroke="#cc4444" stroke-width="1" marker-end="url(#arrowRed)" opacity="0.3" stroke-dasharray="4,3" class="flow-line"/>
+      <text x="200" y="570" fill="#cc4444" font-size="8" opacity="0.4">finance</text>
+
+      <!-- Peuple -> College Sages (revoque) -->
+      <line x1="420" y1="100" x2="230" y2="200" stroke="#5858cc" stroke-width="1" opacity="0.25" stroke-dasharray="3,3" class="flow-line"/>
+    </svg>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#5858cc"></div> Souverainete du Peuple</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#cc8833"></div> Controle et mediation</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#3a9a5a"></div> Execution et services</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#9955cc"></div> Systeme financier</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#cc4444"></div> Socle social</div>
+    <div class="legend-item"><div class="legend-line" style="background:#888"></div> Flux principal</div>
+    <div class="legend-item"><div class="legend-line" style="background:#888; opacity:0.4; border-top: 2px dashed #888; height:0"></div> Flux secondaire</div>
+  </div>
+</div>
+
+<!-- ============ VUE POLITIQUE ============ -->
+<div class="view" id="view-politique">
+  <div class="view-title">Flux Politiques</div>
+  <div class="view-subtitle">Comment le pouvoir circule du Peuple aux institutions</div>
+
+  <div class="svg-container">
+    <svg viewBox="0 0 1000 650" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ap1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#5858cc"/></marker>
+        <marker id="ap2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#cc8833"/></marker>
+        <marker id="ap3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#3a9a5a"/></marker>
+      </defs>
+
+      <!-- LE PEUPLE -->
+      <g class="node"><rect x="350" y="30" width="300" height="60" rx="10" fill="rgba(88,88,204,0.15)" stroke="#5858cc" stroke-width="2"/>
+        <text x="500" y="58" text-anchor="middle" fill="#8b8bff" font-size="16" font-weight="700">LE PEUPLE</text>
+        <text x="500" y="78" text-anchor="middle" fill="#6666aa" font-size="10">Legifere, amende la Constitution</text>
+      </g>
+
+      <!-- Protocole Democratique -->
+      <g class="node"><rect x="60" y="140" width="240" height="50" rx="8" fill="rgba(88,88,204,0.1)" stroke="#5858cc" stroke-width="1.5"/>
+        <text x="180" y="163" text-anchor="middle" fill="#5858cc" font-size="12" font-weight="600">Protocole Democratique</text>
+        <text x="180" y="179" text-anchor="middle" fill="#6666aa" font-size="9">Blockchain souveraine, votes</text>
+      </g>
+
+      <!-- Espaces Civiques -->
+      <g class="node"><rect x="380" y="140" width="240" height="50" rx="8" fill="rgba(58,154,90,0.1)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="500" y="163" text-anchor="middle" fill="#3a9a5a" font-size="12" font-weight="600">Espaces Civiques</text>
+        <text x="500" y="179" text-anchor="middle" fill="#559966" font-size="9">Debat, info neutre, vote eclaire</text>
+      </g>
+
+      <!-- Academie Civique -->
+      <g class="node"><rect x="700" y="140" width="240" height="50" rx="8" fill="rgba(204,136,51,0.1)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="820" y="163" text-anchor="middle" fill="#cc8833" font-size="12" font-weight="600">Academie Civique</text>
+        <text x="820" y="179" text-anchor="middle" fill="#aa8855" font-size="9">Formation + tirages au sort</text>
+      </g>
+
+      <!-- Initiative citoyenne (5%) -->
+      <g class="node"><rect x="60" y="240" width="200" height="40" rx="6" fill="rgba(88,88,204,0.08)" stroke="#5858cc" stroke-width="1"/>
+        <text x="160" y="265" text-anchor="middle" fill="#8b8bff" font-size="11" font-weight="500">Initiative citoyenne (5%)</text>
+      </g>
+
+      <!-- Gouvernement -->
+      <g class="node"><rect x="360" y="280" width="280" height="55" rx="8" fill="rgba(58,154,90,0.15)" stroke="#3a9a5a" stroke-width="2"/>
+        <text x="500" y="303" text-anchor="middle" fill="#3a9a5a" font-size="14" font-weight="700">Gouvernement elu</text>
+        <text x="500" y="322" text-anchor="middle" fill="#559966" font-size="10">Execute les lois — 4 ans — Revocable</text>
+      </g>
+
+      <!-- Delegation box -->
+      <g class="node"><rect x="700" y="260" width="240" height="55" rx="8" fill="rgba(88,88,204,0.08)" stroke="#5858cc" stroke-width="1"/>
+        <text x="820" y="282" text-anchor="middle" fill="#5858cc" font-size="12" font-weight="600">Delegation de vote</text>
+        <text x="820" y="298" text-anchor="middle" fill="#6666aa" font-size="9">1 categorie max, revocable</text>
+        <text x="820" y="310" text-anchor="middle" fill="#6666aa" font-size="9">Plafond 0.5% des votes</text>
+      </g>
+
+      <!-- Votes indeleguables box -->
+      <rect x="100" y="380" width="340" height="240" rx="10" fill="rgba(204,68,68,0.05)" stroke="rgba(204,68,68,0.2)" stroke-width="1"/>
+      <text x="270" y="406" text-anchor="middle" fill="#cc6666" font-size="12" font-weight="600">Votes indeleguables</text>
+      <text x="120" y="432" fill="#cc8888" font-size="10">Quorum 80% :</text>
+      <text x="130" y="450" fill="#aaa" font-size="9.5">- Modifications constitutionnelles</text>
+      <text x="130" y="466" fill="#aaa" font-size="9.5">- Budget regalien</text>
+      <text x="130" y="482" fill="#aaa" font-size="9.5">- Libertes fondamentales</text>
+      <text x="130" y="498" fill="#aaa" font-size="9.5">- Abus signales par le College</text>
+      <text x="130" y="514" fill="#aaa" font-size="9.5">- Biens communs / secteurs vitaux</text>
+      <text x="130" y="530" fill="#aaa" font-size="9.5">- Taux de prelevement</text>
+      <text x="120" y="556" fill="#cc8888" font-size="10">Quorum 60% :</text>
+      <text x="130" y="574" fill="#aaa" font-size="9.5">- MAJ protocole DAO / democratique</text>
+      <text x="130" y="590" fill="#aaa" font-size="9.5">- Donnees Mediatrice / defense eco.</text>
+      <text x="120" y="612" fill="#886666" font-size="8.5" font-style="italic">Si echec x3 : vote obligatoire (quorum 50%)</text>
+
+      <!-- Tirage au sort box -->
+      <rect x="530" y="380" width="420" height="240" rx="10" fill="rgba(204,136,51,0.05)" stroke="rgba(204,136,51,0.2)" stroke-width="1"/>
+      <text x="740" y="406" text-anchor="middle" fill="#cc8833" font-size="12" font-weight="600">Tirage au sort civique</text>
+      <text x="550" y="432" fill="#aa8855" font-size="10">Processus en 4 etapes :</text>
+      <text x="560" y="455" fill="#ddd" font-size="10" font-weight="500">1. Inscription volontaire</text>
+      <text x="560" y="485" fill="#ddd" font-size="10" font-weight="500">2. Formation generale (Academie)</text>
+      <text x="560" y="515" fill="#ddd" font-size="10" font-weight="500">3. Specialisation + validation pairs</text>
+      <text x="560" y="545" fill="#ddd" font-size="10" font-weight="500">4. Tirage public et transparent</text>
+      <text x="550" y="580" fill="#aa8855" font-size="10">Pourvoit :</text>
+      <text x="560" y="598" fill="#aaa" font-size="9.5">College des Sages (7a), ACI (5a), Mediatrice (5a),</text>
+      <text x="560" y="614" fill="#aaa" font-size="9.5">Autorite Tech. (3a), Academie (5a), Gardiens (5a)</text>
+
+      <!-- ARROWS -->
+      <line x1="500" y1="90" x2="180" y2="140" stroke="#5858cc" stroke-width="1.5" marker-end="url(#ap1)" opacity="0.6"/>
+      <text x="310" y="108" fill="#5858cc" font-size="9" opacity="0.8">vote via</text>
+
+      <line x1="500" y1="90" x2="500" y2="140" stroke="#5858cc" stroke-width="1.5" marker-end="url(#ap1)" opacity="0.6"/>
+      <text x="510" y="120" fill="#5858cc" font-size="9" opacity="0.8">debat</text>
+
+      <line x1="500" y1="90" x2="500" y2="280" stroke="#5858cc" stroke-width="2" marker-end="url(#ap1)" opacity="0.7"/>
+      <text x="510" y="220" fill="#5858cc" font-size="9" opacity="0.8">elit</text>
+
+      <line x1="160" y1="280" x2="360" y2="307" stroke="#5858cc" stroke-width="1.2" marker-end="url(#ap1)" opacity="0.5" stroke-dasharray="5,3"/>
+      <text x="240" y="285" fill="#5858cc" font-size="8" opacity="0.6">propose loi</text>
+
+      <line x1="600" y1="90" x2="820" y2="140" stroke="#cc8833" stroke-width="1.3" marker-end="url(#ap2)" opacity="0.5"/>
+      <text x="720" y="108" fill="#cc8833" font-size="9" opacity="0.7">se forme</text>
+    </svg>
+  </div>
+</div>
+
+<!-- ============ VUE FINANCIER ============ -->
+<div class="view" id="view-financier">
+  <div class="view-title">Flux Financiers</div>
+  <div class="view-subtitle">Comment l'argent circule dans le systeme BNO</div>
+
+  <div class="svg-container">
+    <svg viewBox="0 0 1000 600" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="af1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#9955cc"/></marker>
+        <marker id="af2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#cc4444"/></marker>
+        <marker id="af3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#3a9a5a"/></marker>
+      </defs>
+
+      <!-- Citoyen -->
+      <g class="node"><ellipse cx="500" cy="60" rx="120" ry="35" fill="rgba(88,88,204,0.12)" stroke="#5858cc" stroke-width="2"/>
+        <text x="500" y="56" text-anchor="middle" fill="#8b8bff" font-size="14" font-weight="700">CITOYEN</text>
+        <text x="500" y="74" text-anchor="middle" fill="#6666aa" font-size="10">ID souveraine + coffre BNO</text>
+      </g>
+
+      <!-- Gateway -->
+      <g class="node"><rect x="100" y="160" width="250" height="65" rx="10" fill="rgba(153,85,204,0.1)" stroke="#9955cc" stroke-width="2"/>
+        <text x="225" y="188" text-anchor="middle" fill="#9955cc" font-size="15" font-weight="700">GATEWAY</text>
+        <text x="225" y="208" text-anchor="middle" fill="#886699" font-size="10">Interface monde reel</text>
+      </g>
+
+      <!-- DAO -->
+      <g class="node"><rect x="420" y="180" width="260" height="65" rx="10" fill="rgba(153,85,204,0.15)" stroke="#9955cc" stroke-width="2"/>
+        <text x="550" y="208" text-anchor="middle" fill="#9955cc" font-size="15" font-weight="700">PROTOCOLE DAO</text>
+        <text x="550" y="226" text-anchor="middle" fill="#886699" font-size="10">Valide, preleve, detecte</text>
+      </g>
+
+      <!-- BNO -->
+      <g class="node"><rect x="750" y="160" width="200" height="65" rx="10" fill="rgba(153,85,204,0.2)" stroke="#9955cc" stroke-width="2.5"/>
+        <text x="850" y="190" text-anchor="middle" fill="#bb88ee" font-size="16" font-weight="700">BNO</text>
+        <text x="850" y="208" text-anchor="middle" fill="#886699" font-size="10">Coffres souverains</text>
+      </g>
+
+      <!-- FLUX DEPOT -->
+      <rect x="50" y="290" width="900" height="55" rx="8" fill="rgba(58,154,90,0.06)" stroke="rgba(58,154,90,0.15)" stroke-width="1"/>
+      <text x="70" y="312" fill="#3a9a5a" font-size="12" font-weight="600">DEPOT</text>
+      <text x="70" y="332" fill="#559966" font-size="10">Citoyen  ➜  Gateway  ➜  DAO (prelevement + validation)  ➜  BNO credite le coffre</text>
+
+      <!-- FLUX RETRAIT -->
+      <rect x="50" y="355" width="900" height="55" rx="8" fill="rgba(88,88,204,0.06)" stroke="rgba(88,88,204,0.15)" stroke-width="1"/>
+      <text x="70" y="377" fill="#5858cc" font-size="12" font-weight="600">RETRAIT</text>
+      <text x="70" y="397" fill="#6666aa" font-size="10">Citoyen  ➜  Demande  ➜  DAO (prelevement + validation)  ➜  BNO debite  ➜  Gateway  ➜  Citoyen (fiat/crypto/cash)</text>
+
+      <!-- FLUX TRANSFERT -->
+      <rect x="50" y="420" width="900" height="55" rx="8" fill="rgba(153,85,204,0.06)" stroke="rgba(153,85,204,0.15)" stroke-width="1"/>
+      <text x="70" y="442" fill="#9955cc" font-size="12" font-weight="600">TRANSFERT</text>
+      <text x="70" y="462" fill="#886699" font-size="10">Citoyen  ➜  DAO (prelevement + verification + detection)  ➜  BNO modifie les soldes (coffre A  ➜  coffre B)</text>
+
+      <!-- FLUX JUSTICE -->
+      <rect x="50" y="485" width="435" height="55" rx="8" fill="rgba(204,68,68,0.06)" stroke="rgba(204,68,68,0.15)" stroke-width="1"/>
+      <text x="70" y="507" fill="#cc4444" font-size="12" font-weight="600">JUSTICE</text>
+      <text x="70" y="527" fill="#aa5555" font-size="10">Ordonnance  ➜  DAO verifie  ➜  BNO execute  ➜  Registre</text>
+
+      <!-- FLUX HERITAGE -->
+      <rect x="510" y="485" width="440" height="55" rx="8" fill="rgba(204,136,51,0.06)" stroke="rgba(204,136,51,0.15)" stroke-width="1"/>
+      <text x="530" y="507" fill="#cc8833" font-size="12" font-weight="600">HERITAGE</text>
+      <text x="530" y="527" fill="#aa8855" font-size="10">Deces constate  ➜  DAO execute  ➜  Heritiers (pas de taxe)</text>
+
+      <!-- Dormance note -->
+      <rect x="50" y="555" width="900" height="35" rx="6" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+      <text x="500" y="577" text-anchor="middle" fill="#666" font-size="10" font-style="italic">DORMANCE : Coffre inactif  ➜  Aucun prelevement  ➜  Liberte totale de detention</text>
+
+      <!-- ARROWS main flow -->
+      <line x1="440" y1="95" x2="280" y2="160" stroke="#9955cc" stroke-width="2" marker-end="url(#af1)" opacity="0.7"/>
+      <text x="330" y="120" fill="#9955cc" font-size="9">depot / retrait</text>
+
+      <line x1="350" y1="192" x2="420" y2="210" stroke="#9955cc" stroke-width="2.5" marker-end="url(#af1)" opacity="0.8"/>
+      <text x="370" y="195" fill="#9955cc" font-size="9">verifie</text>
+
+      <line x1="680" y1="210" x2="750" y2="192" stroke="#9955cc" stroke-width="2.5" marker-end="url(#af1)" opacity="0.8"/>
+      <text x="700" y="195" fill="#9955cc" font-size="9">execute</text>
+
+      <!-- Prelevement au socle -->
+      <line x1="550" y1="245" x2="550" y2="280" stroke="#cc4444" stroke-width="2" marker-end="url(#af2)" opacity="0.7"/>
+      <text x="560" y="268" fill="#cc4444" font-size="9" font-weight="500">prelevement socle</text>
+
+      <!-- Separation note -->
+      <text x="500" y="155" text-anchor="middle" fill="#555" font-size="9" font-style="italic">BNO stocke — DAO valide — Gateways connectent — Credit prete (separe)</text>
+    </svg>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-card">
+      <h3><span class="card-icon">🏦</span> BNO (Coeur)</h3>
+      <p>Espace de stockage pur. Aucun flux direct sans validation. Aucun acces humain. Replique sur satellites.</p>
+      <p style="color:#cc4444; font-size:0.78rem;">Inviolable sauf decision de justice d'Alpha Spectrum.</p>
+    </div>
+    <div class="detail-card">
+      <h3><span class="card-icon">🧠</span> Protocole DAO</h3>
+      <p>Cerveau neutre. Valide les transactions, preleve automatiquement les contributions, detecte les schemas suspects.</p>
+      <p style="color:#cc8833; font-size:0.78rem;">Code 100% public. MAJ par vote du Peuple.</p>
+    </div>
+    <div class="detail-card">
+      <h3><span class="card-icon">🌉</span> Gateways</h3>
+      <p>Interface avec le monde reel. Depots, retraits, paiements, conversion. Entreprises certifiees en concurrence.</p>
+      <p style="color:#cc8833; font-size:0.78rem;">Chaine de propriete publique. Dirigeants responsables penalement.</p>
+    </div>
+    <div class="detail-card">
+      <h3><span class="card-icon">💳</span> Institutions de credit</h3>
+      <p>Pretent de l'argent. Totalement separees de la BNO et des Gateways. Soumises a l'Autorite de Regulation.</p>
+      <p style="color:#cc4444; font-size:0.78rem;">Separation absolue : stockage / paiement / credit.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ VUE CONTROLE ============ -->
+<div class="view" id="view-controle">
+  <div class="view-title">Flux de Controle</div>
+  <div class="view-subtitle">Qui surveille qui — Les mecanismes anti-derive</div>
+
+  <div class="svg-container">
+    <svg viewBox="0 0 1000 550" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ac1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#cc8833"/></marker>
+        <marker id="ac2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#cc4444"/></marker>
+        <marker id="ac3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#5858cc"/></marker>
+      </defs>
+
+      <!-- PEUPLE -->
+      <g class="node"><rect x="350" y="20" width="300" height="55" rx="10" fill="rgba(88,88,204,0.15)" stroke="#5858cc" stroke-width="2"/>
+        <text x="500" y="45" text-anchor="middle" fill="#8b8bff" font-size="15" font-weight="700">LE PEUPLE</text>
+        <text x="500" y="62" text-anchor="middle" fill="#6666aa" font-size="10">Revoque toute institution</text>
+      </g>
+
+      <!-- College -->
+      <g class="node"><rect x="50" y="130" width="240" height="50" rx="8" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="170" y="153" text-anchor="middle" fill="#cc8833" font-size="12" font-weight="600">College des Sages</text>
+        <text x="170" y="169" text-anchor="middle" fill="#aa8855" font-size="9">Alerte le Peuple sur les derives</text>
+      </g>
+
+      <!-- ACI -->
+      <g class="node"><rect x="380" y="130" width="240" height="50" rx="8" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="500" y="153" text-anchor="middle" fill="#cc8833" font-size="12" font-weight="600">Autorite Civile Independante</text>
+        <text x="500" y="169" text-anchor="middle" fill="#aa8855" font-size="9">Valide le secret, supervise enquetes</text>
+      </g>
+
+      <!-- Autorite Technique -->
+      <g class="node"><rect x="710" y="130" width="240" height="50" rx="8" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="1.5"/>
+        <text x="830" y="153" text-anchor="middle" fill="#cc8833" font-size="12" font-weight="600">Autorite Technique & Audit</text>
+        <text x="830" y="169" text-anchor="middle" fill="#aa8855" font-size="9">Branche tech. + branche audit</text>
+      </g>
+
+      <!-- Regulation -->
+      <g class="node"><rect x="50" y="240" width="240" height="50" rx="8" fill="rgba(58,154,90,0.12)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="170" y="263" text-anchor="middle" fill="#3a9a5a" font-size="12" font-weight="600">Autorite de Regulation</text>
+        <text x="170" y="279" text-anchor="middle" fill="#559966" font-size="9">Anti-monopole, Gateways</text>
+      </g>
+
+      <!-- Gouvernement -->
+      <g class="node"><rect x="380" y="240" width="240" height="50" rx="8" fill="rgba(58,154,90,0.12)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="500" y="263" text-anchor="middle" fill="#3a9a5a" font-size="12" font-weight="600">Gouvernement</text>
+        <text x="500" y="279" text-anchor="middle" fill="#559966" font-size="9">Execute, rend compte</text>
+      </g>
+
+      <!-- DAO -->
+      <g class="node"><rect x="710" y="240" width="240" height="50" rx="8" fill="rgba(153,85,204,0.12)" stroke="#9955cc" stroke-width="1.5"/>
+        <text x="830" y="263" text-anchor="middle" fill="#9955cc" font-size="12" font-weight="600">Protocole DAO</text>
+        <text x="830" y="279" text-anchor="middle" fill="#886699" font-size="9">Code public, auditable</text>
+      </g>
+
+      <!-- Gateways -->
+      <g class="node"><rect x="380" y="350" width="240" height="50" rx="8" fill="rgba(153,85,204,0.08)" stroke="#9955cc" stroke-width="1"/>
+        <text x="500" y="373" text-anchor="middle" fill="#9955cc" font-size="12" font-weight="600">Gateways</text>
+        <text x="500" y="389" text-anchor="middle" fill="#886699" font-size="9">Propriete transparente</text>
+      </g>
+
+      <!-- Justice -->
+      <g class="node"><rect x="100" y="350" width="200" height="50" rx="8" fill="rgba(58,154,90,0.12)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="200" y="373" text-anchor="middle" fill="#3a9a5a" font-size="12" font-weight="600">Justice</text>
+        <text x="200" y="389" text-anchor="middle" fill="#559966" font-size="9">Applique les sanctions</text>
+      </g>
+
+      <!-- WHO CONTROLS THE SAGES -->
+      <rect x="50" y="430" width="440" height="110" rx="10" fill="rgba(88,88,204,0.04)" stroke="rgba(88,88,204,0.15)" stroke-width="1"/>
+      <text x="270" y="455" text-anchor="middle" fill="#8b8bff" font-size="12" font-weight="600">Qui controle le College des Sages ?</text>
+      <text x="70" y="478" fill="#aaa" font-size="9.5">1. Le Peuple : revocation par procedure populaire a tout moment</text>
+      <text x="70" y="496" fill="#aaa" font-size="9.5">2. Tirage au sort : pas de cooptation, pas de carrieres</text>
+      <text x="70" y="514" fill="#aaa" font-size="9.5">3. Rotation par tiers : renouvellement continu, pas de clan</text>
+      <text x="70" y="532" fill="#aaa" font-size="9.5">4. Audit par l'Autorite Technique et d'Audit</text>
+
+      <!-- PRINCIPLE BOX -->
+      <rect x="510" y="430" width="440" height="110" rx="10" fill="rgba(204,68,68,0.04)" stroke="rgba(204,68,68,0.15)" stroke-width="1"/>
+      <text x="730" y="455" text-anchor="middle" fill="#cc6666" font-size="12" font-weight="600">Principes anti-concentration</text>
+      <text x="530" y="478" fill="#aaa" font-size="9.5">Mandats limites et non renouvelables</text>
+      <text x="530" y="496" fill="#aaa" font-size="9.5">Rotation echelonnee (tiers) — Pas de carriere</text>
+      <text x="530" y="514" fill="#aaa" font-size="9.5">Tirage au sort (pas d'election partisane)</text>
+      <text x="530" y="532" fill="#aaa" font-size="9.5">Double verrou enquetes (Justice + Sages)</text>
+
+      <!-- ARROWS -->
+      <!-- Peuple revoque tout -->
+      <line x1="400" y1="75" x2="200" y2="130" stroke="#cc4444" stroke-width="1.5" marker-end="url(#ac2)" opacity="0.5"/>
+      <line x1="500" y1="75" x2="500" y2="130" stroke="#cc4444" stroke-width="1.5" marker-end="url(#ac2)" opacity="0.5"/>
+      <line x1="600" y1="75" x2="800" y2="130" stroke="#cc4444" stroke-width="1.5" marker-end="url(#ac2)" opacity="0.5"/>
+      <text x="680" y="96" fill="#cc4444" font-size="8" opacity="0.7">revoque</text>
+
+      <!-- College alerte Peuple -->
+      <line x1="170" y1="130" x2="400" y2="55" stroke="#cc8833" stroke-width="1.8" marker-end="url(#ac1)" opacity="0.7"/>
+      <text x="250" y="80" fill="#cc8833" font-size="9" opacity="0.8">alerte</text>
+
+      <!-- College supervise Gouvernement -->
+      <line x1="200" y1="180" x2="440" y2="240" stroke="#cc8833" stroke-width="1.2" marker-end="url(#ac1)" opacity="0.5"/>
+      <text x="300" y="205" fill="#cc8833" font-size="8" opacity="0.6">supervise</text>
+
+      <!-- ACI supervise enquetes -->
+      <line x1="500" y1="180" x2="250" y2="350" stroke="#cc8833" stroke-width="1.2" marker-end="url(#ac1)" opacity="0.5" stroke-dasharray="5,3"/>
+      <text x="350" y="275" fill="#cc8833" font-size="8" opacity="0.6">supervise enquetes</text>
+
+      <!-- Tech audite DAO -->
+      <line x1="830" y1="180" x2="830" y2="240" stroke="#cc8833" stroke-width="2" marker-end="url(#ac1)" opacity="0.7"/>
+      <text x="845" y="215" fill="#cc8833" font-size="9" opacity="0.8">audite</text>
+
+      <!-- Regulation audite Gateways -->
+      <line x1="200" y1="290" x2="420" y2="350" stroke="#3a9a5a" stroke-width="1.5" marker-end="url(#ac1)" opacity="0.6"/>
+      <text x="280" y="325" fill="#3a9a5a" font-size="8" opacity="0.6">audite</text>
+
+      <!-- Regulation saisit Justice -->
+      <line x1="170" y1="290" x2="180" y2="350" stroke="#3a9a5a" stroke-width="1.2" marker-end="url(#ac1)" opacity="0.5"/>
+      <text x="130" y="325" fill="#3a9a5a" font-size="8" opacity="0.6">saisit</text>
+    </svg>
+  </div>
+</div>
+
+<!-- ============ VUE JUSTICE ============ -->
+<div class="view" id="view-justice">
+  <div class="view-title">Flux de Justice</div>
+  <div class="view-subtitle">Du conflit a la resolution — Mediation, justice, execution</div>
+
+  <div class="svg-container">
+    <svg viewBox="0 0 1000 480" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="aj1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#cc8833"/></marker>
+        <marker id="aj2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#3a9a5a"/></marker>
+        <marker id="aj3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#9955cc"/></marker>
+        <marker id="aj4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#cc4444"/></marker>
+      </defs>
+
+      <!-- CONFLIT -->
+      <g class="node"><ellipse cx="120" cy="60" rx="90" ry="35" fill="rgba(204,68,68,0.1)" stroke="#cc4444" stroke-width="1.5"/>
+        <text x="120" y="57" text-anchor="middle" fill="#cc4444" font-size="13" font-weight="600">CONFLIT</text>
+        <text x="120" y="74" text-anchor="middle" fill="#aa5555" font-size="9">citoyen / institution</text>
+      </g>
+
+      <!-- MEDIATRICE -->
+      <g class="node"><rect x="300" y="35" width="250" height="55" rx="10" fill="rgba(204,136,51,0.12)" stroke="#cc8833" stroke-width="2"/>
+        <text x="425" y="58" text-anchor="middle" fill="#cc8833" font-size="14" font-weight="700">Entite Mediatrice</text>
+        <text x="425" y="76" text-anchor="middle" fill="#aa8855" font-size="10">Gratuite, accessible</text>
+      </g>
+
+      <!-- Resolution -->
+      <g class="node"><rect x="640" y="20" width="160" height="40" rx="8" fill="rgba(58,154,90,0.15)" stroke="#3a9a5a" stroke-width="1.5"/>
+        <text x="720" y="46" text-anchor="middle" fill="#3a9a5a" font-size="12" font-weight="600">Resolu</text>
+      </g>
+
+      <!-- Echec -->
+      <g class="node"><rect x="640" y="75" width="160" height="40" rx="8" fill="rgba(204,68,68,0.1)" stroke="#cc4444" stroke-width="1"/>
+        <text x="720" y="100" text-anchor="middle" fill="#cc4444" font-size="11">Echec mediation</text>
+      </g>
+
+      <!-- JUSTICE -->
+      <g class="node"><rect x="350" y="170" width="300" height="60" rx="10" fill="rgba(58,154,90,0.15)" stroke="#3a9a5a" stroke-width="2"/>
+        <text x="500" y="195" text-anchor="middle" fill="#3a9a5a" font-size="15" font-weight="700">JUSTICE</text>
+        <text x="500" y="215" text-anchor="middle" fill="#559966" font-size="10">Independante — Applique les lois du Peuple</text>
+      </g>
+
+      <!-- Sanctions boxes -->
+      <rect x="50" y="290" width="260" height="170" rx="10" fill="rgba(58,154,90,0.06)" stroke="rgba(58,154,90,0.2)" stroke-width="1"/>
+      <text x="180" y="315" text-anchor="middle" fill="#3a9a5a" font-size="12" font-weight="600">Infractions mineures</text>
+      <text x="70" y="340" fill="#aaa" font-size="10">Reparation :</text>
+      <text x="80" y="360" fill="#999" font-size="9.5">- Travail au benefice de la cite</text>
+      <text x="80" y="378" fill="#999" font-size="9.5">- Suivi psychologique</text>
+      <text x="80" y="396" fill="#999" font-size="9.5">- Mediation auteur/victime</text>
+      <text x="80" y="420" fill="#6a6a6a" font-size="8.5" font-style="italic">L'erreur ≠ la malveillance</text>
+      <text x="80" y="445" fill="#6a6a6a" font-size="8.5" font-style="italic">Recidive = facteur aggravant</text>
+
+      <rect x="370" y="290" width="260" height="170" rx="10" fill="rgba(204,136,51,0.06)" stroke="rgba(204,136,51,0.2)" stroke-width="1"/>
+      <text x="500" y="315" text-anchor="middle" fill="#cc8833" font-size="12" font-weight="600">Infractions graves</text>
+      <text x="390" y="340" fill="#aaa" font-size="10">Severite :</text>
+      <text x="400" y="360" fill="#999" font-size="9.5">- Eloignement de la societe</text>
+      <text x="400" y="378" fill="#999" font-size="9.5">- Confiscation actifs (via DAO)</text>
+      <text x="400" y="396" fill="#999" font-size="9.5">- Interdiction fonctions instit.</text>
+      <text x="390" y="425" fill="#aa8855" font-size="9">Double verrou pour enquete :</text>
+      <text x="400" y="443" fill="#999" font-size="9">Mandat judiciaire + College Sages</text>
+
+      <rect x="690" y="290" width="260" height="170" rx="10" fill="rgba(204,68,68,0.06)" stroke="rgba(204,68,68,0.2)" stroke-width="1"/>
+      <text x="820" y="315" text-anchor="middle" fill="#cc4444" font-size="12" font-weight="600">Cas extremes</text>
+      <text x="710" y="340" fill="#aaa" font-size="10">Exclusion :</text>
+      <text x="720" y="360" fill="#999" font-size="9.5">- Trahison de la cite</text>
+      <text x="720" y="378" fill="#999" font-size="9.5">- Criminalite org. de grande echelle</text>
+      <text x="720" y="396" fill="#999" font-size="9.5">- Atteinte deliberee aux</text>
+      <text x="725" y="412" fill="#999" font-size="9.5">  systemes vitaux</text>
+      <text x="710" y="440" fill="#cc6666" font-size="10" font-weight="500">Perte de citoyennete</text>
+      <text x="710" y="455" fill="#aa5555" font-size="8.5">(Justice + vote du Peuple)</text>
+
+      <!-- ARROWS -->
+      <line x1="210" y1="60" x2="300" y2="60" stroke="#cc8833" stroke-width="2" marker-end="url(#aj1)" opacity="0.8"/>
+      <text x="250" y="52" fill="#cc8833" font-size="9">mediation</text>
+
+      <line x1="550" y1="42" x2="640" y2="38" stroke="#3a9a5a" stroke-width="1.5" marker-end="url(#aj2)" opacity="0.7"/>
+      <line x1="550" y1="70" x2="640" y2="88" stroke="#cc4444" stroke-width="1.5" marker-end="url(#aj4)" opacity="0.5"/>
+
+      <line x1="720" y1="115" x2="550" y2="170" stroke="#cc4444" stroke-width="1.8" marker-end="url(#aj4)" opacity="0.6"/>
+      <text x="650" y="135" fill="#cc4444" font-size="9">saisine</text>
+
+      <line x1="400" y1="230" x2="180" y2="290" stroke="#3a9a5a" stroke-width="1.3" marker-end="url(#aj2)" opacity="0.5"/>
+      <line x1="500" y1="230" x2="500" y2="290" stroke="#cc8833" stroke-width="1.3" marker-end="url(#aj1)" opacity="0.5"/>
+      <line x1="600" y1="230" x2="820" y2="290" stroke="#cc4444" stroke-width="1.3" marker-end="url(#aj4)" opacity="0.5"/>
+    </svg>
+  </div>
+</div>
+
+<!-- ============ VUE SOCIAL ============ -->
+<div class="view" id="view-social">
+  <div class="view-title">Architecture Sociale</div>
+  <div class="view-subtitle">Les trois etages et les filets de protection</div>
+
+  <div class="svg-container">
+    <svg viewBox="0 0 1000 520" width="100%" xmlns="http://www.w3.org/2000/svg">
+
+      <!-- SOUVERAINETE PERSONNELLE -->
+      <rect x="100" y="30" width="800" height="130" rx="14" fill="rgba(88,88,204,0.06)" stroke="#5858cc" stroke-width="1.5"/>
+      <text x="500" y="60" text-anchor="middle" fill="#8b8bff" font-size="18" font-weight="700">SOUVERAINETE PERSONNELLE</text>
+      <text x="500" y="82" text-anchor="middle" fill="#6666aa" font-size="11">Choix, optimisation, responsabilite individuelle — Liberte maximale</text>
+      <text x="180" y="115" fill="#888" font-size="10">Travail libre (salariat, independant, coop)</text>
+      <text x="180" y="133" fill="#888" font-size="10">Sante courante en marche libre</text>
+      <text x="500" y="115" fill="#888" font-size="10">Investissement, credit, entrepreneuriat</text>
+      <text x="500" y="133" fill="#888" font-size="10">Education avancee au choix</text>
+      <text x="780" y="115" fill="#888" font-size="10">Assurances privees</text>
+      <text x="780" y="133" fill="#888" font-size="10">Contributions volontaires</text>
+
+      <!-- Lien entre souverainete et solidarite -->
+      <text x="500" y="185" text-anchor="middle" fill="#cc8833" font-size="10" font-weight="500">Alternative : souscrire a la couverture Etat  ⟶</text>
+
+      <!-- SOLIDARITE STRUCTURELLE -->
+      <rect x="100" y="200" width="800" height="120" rx="14" fill="rgba(204,136,51,0.06)" stroke="#cc8833" stroke-width="1.5"/>
+      <text x="500" y="228" text-anchor="middle" fill="#cc8833" font-size="18" font-weight="700">SOLIDARITE STRUCTURELLE</text>
+      <text x="500" y="250" text-anchor="middle" fill="#aa8855" font-size="11">Assurance globale proposee par le Gouvernement elu — Couverture payante</text>
+      <text x="200" y="278" fill="#888" font-size="10">Souscription volontaire</text>
+      <text x="200" y="296" fill="#888" font-size="10">Couverture globale et fiable</text>
+      <text x="500" y="278" fill="#888" font-size="10">Geree par l'Etat + partenaires prives</text>
+      <text x="500" y="296" fill="#888" font-size="10">Auditee par les organismes de controle</text>
+      <text x="780" y="278" fill="#888" font-size="10">Pour ceux qui ne veulent</text>
+      <text x="780" y="296" fill="#888" font-size="10">pas gerer eux-memes</text>
+
+      <!-- Separation -->
+      <text x="500" y="345" text-anchor="middle" fill="#666" font-size="9" font-weight="400">Les deux etages ci-dessus sont des choix du citoyen — Le socle ci-dessous est inconditionnel</text>
+
+      <!-- SOCLE VITAL -->
+      <rect x="100" y="350" width="800" height="150" rx="14" fill="rgba(204,68,68,0.06)" stroke="#cc4444" stroke-width="2"/>
+      <text x="500" y="380" text-anchor="middle" fill="#cc4444" font-size="18" font-weight="700">SOCLE VITAL INCONDITIONNEL</text>
+      <text x="500" y="402" text-anchor="middle" fill="#aa5555" font-size="11">Aucune condition — Aucun merite — Filet permanent</text>
+
+      <text x="160" y="432" fill="#ddd" font-size="10" font-weight="500">Urgences medicales</text>
+      <text x="160" y="450" fill="#ddd" font-size="10" font-weight="500">Abri d'urgence</text>
+      <text x="160" y="468" fill="#ddd" font-size="10" font-weight="500">Eau potable</text>
+      <text x="160" y="486" fill="#ddd" font-size="10" font-weight="500">Hygiene feminine</text>
+
+      <text x="420" y="432" fill="#ddd" font-size="10" font-weight="500">Education de base</text>
+      <text x="420" y="450" fill="#ddd" font-size="10" font-weight="500">Justice et mediation</text>
+      <text x="420" y="468" fill="#ddd" font-size="10" font-weight="500">Espaces Civiques</text>
+      <text x="420" y="486" fill="#ddd" font-size="10" font-weight="500">Academie Civique</text>
+
+      <text x="680" y="432" fill="#ddd" font-size="10" font-weight="500">Securite / Police</text>
+      <text x="680" y="450" fill="#ddd" font-size="10" font-weight="500">Infrastructures vitales</text>
+      <text x="680" y="468" fill="#ddd" font-size="10" font-weight="500">Entite Mediatrice</text>
+      <text x="680" y="486" fill="#ddd" font-size="10" font-weight="500">Conge menstruel</text>
+
+      <!-- Labels -->
+      <text x="50" y="95" fill="#5858cc" font-size="10" font-weight="600" transform="rotate(-90,50,95)">LIBERTE</text>
+      <text x="50" y="265" fill="#cc8833" font-size="10" font-weight="600" transform="rotate(-90,50,265)">ASSURANCE ETAT</text>
+      <text x="50" y="425" fill="#cc4444" font-size="10" font-weight="600" transform="rotate(-90,50,425)">DIGNITE</text>
+
+      <!-- Right side: Financement -->
+      <text x="950" y="432" fill="#888" font-size="9" font-weight="500" transform="rotate(-90,950,432)">Finance par le prelevement automatique (DAO)</text>
+
+    </svg>
+  </div>
+
+  <div class="info-box">
+    <h3>Comment ca fonctionne concretement ?</h3>
+    <p><span class="highlight">Tout le monde cotise au socle vital</span> via le prelevement automatique sur les transactions. C'est non negociable. Ce socle garantit a chacun les urgences, l'education, la justice, la securite, la mediation — quoi qu'il arrive.</p>
+    <p><span class="highlight">Au-dela du socle, deux chemins s'offrent a toi.</span> Soit tu geres toi-meme tes couvertures sur le marche libre (<strong>souverainete personnelle</strong>) : tu choisis tes assurances, ta mutuelle, ta retraite, tu compares, tu optimises. Soit tu ne veux pas ou ne sais pas gerer cet aspect de ta vie, et tu souscris a la <strong>solidarite structurelle</strong> : une couverture globale, fiable et payante, proposee par le Gouvernement elu en partenariat avec des organismes prives.</p>
+    <p><span class="highlight">La solidarite structurelle est une assurance d'Etat</span>, pas un filet gratuit. Elle est geree par le Gouvernement, auditee par les organismes de controle (Autorite Technique et d'Audit, Autorite de Regulation), et garantit une couverture complete sans que tu aies a comparer des offres ou a gerer des contrats. C'est le choix de la tranquillite.</p>
+  </div>
+
+  <div class="info-box-red">
+    <h3>Attention : ne pas confondre</h3>
+    <p><strong>Solidarite structurelle ≠ socle vital.</strong> Le socle vital est inconditionnel et gratuit (finance par le prelevement automatique). La solidarite structurelle est une assurance payante a laquelle tu souscris volontairement.</p>
+    <p><strong>Solidarite structurelle ≠ souverainete personnelle.</strong> En souverainete personnelle, tu geres toi-meme tes couvertures sur le marche libre. En solidarite structurelle, c'est l'Etat qui gere pour toi via un pack global. Les deux sont des choix — aucun n'est impose.</p>
+    <p><strong>Ne pas gerer ≠ etre abandonne.</strong> Que tu sois en souverainete ou en solidarite structurelle, tu beneficies toujours du socle vital. La difference est dans la facon dont tu geres ce qui depasse ce socle.</p>
+  </div>
+
+  <div class="info-box-blue">
+    <h3>En resume pour le citoyen</h3>
+    <p><strong>Tu cotises automatiquement pour le socle vital</strong> (via le prelevement sur tes transactions). Ce socle te garantit les urgences, l'education, la justice, la securite, la mediation.</p>
+    <p><strong>Tu choisis ton mode de couverture au-dela du socle :</strong> soit tu geres toi-meme tes assurances (souverainete personnelle), soit tu souscris a la couverture globale proposee par l'Etat (solidarite structurelle).</p>
+    <p><strong>Dans tous les cas, le socle vital reste la.</strong> Meme si tu fais de mauvais choix d'assurance, meme si ta couverture privee fait defaut — le socle vital ne disparait jamais.</p>
+  </div>
+
+  <div class="detail-grid" style="margin-top:1.5rem">
+    <div class="detail-card">
+      <h3><span class="card-icon">🛡</span> Principe cle : non-abandon</h3>
+      <p>La liberte ne conditionne jamais la survie. Meme celui qui echoue, se trompe, ou traverse le pire ne perd jamais l'acces au socle vital.</p>
+    </div>
+    <div class="detail-card">
+      <h3><span class="card-icon">🔄</span> Trajectoires, pas etiquettes</h3>
+      <p>Tu peux monter vers plus de liberte ou redescendre vers la protection sans stigmatisation. Le systeme accompagne le mouvement.</p>
+    </div>
+    <div class="detail-card">
+      <h3><span class="card-icon">🧠</span> Sante mentale</h3>
+      <p>Via l'Entite Mediatrice : accompagnement, orientation. Urgences couvertes par le socle. Cas graves et chroniques par la solidarite structurelle.</p>
+    </div>
+    <div class="detail-card">
+      <h3><span class="card-icon">⚖</span> Responsabilite graduee</h3>
+      <p>La responsabilite s'exerce selon ta capacite reelle et ta phase de vie. Nul n'est force a porter une liberte qu'il ne peut assumer.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ VUE CONSTITUTION ============ -->
+<div class="view" id="view-constitution">
+  <div class="view-title">Constitution Alpha Spectrum v9</div>
+  <div class="view-subtitle">Texte integral — Cliquer sur un titre pour deplier</div>
+
+  <div class="doc-toc">
+    <div class="doc-sidebar" id="const-sidebar">
+      <a href="#" class="toc-h1" data-target="c-preambule">Preambule</a>
+      <a href="#" class="toc-h1" data-target="c-t1">I. Portrait du citoyen</a>
+      <a href="#" class="toc-h1" data-target="c-t2">II. Robustesse du systeme</a>
+      <a href="#" class="toc-h1" data-target="c-t3">III. Architecture sociale</a>
+      <a href="#" class="toc-h2" data-target="c-t3">Art. 7-12 : Socle, sante, conge</a>
+      <a href="#" class="toc-h1" data-target="c-t4">IV. Pedagogie constitutionnelle</a>
+      <a href="#" class="toc-h1" data-target="c-t5">V. Transparence et secret</a>
+      <a href="#" class="toc-h1" data-target="c-t6">VI. Pouvoir politique</a>
+      <a href="#" class="toc-h2" data-target="c-t6">Art. 19-27 : Democratie, votes, rotation</a>
+      <a href="#" class="toc-h1" data-target="c-t7">VII. Tirage au sort civique</a>
+      <a href="#" class="toc-h1" data-target="c-t8">VIII. Controle et mediation</a>
+      <a href="#" class="toc-h2" data-target="c-t8">Art. 31-35 : Sages, ACI, Mediatrice, Tech</a>
+      <a href="#" class="toc-h1" data-target="c-t9">IX. Justice</a>
+      <a href="#" class="toc-h1" data-target="c-t10">X. Economie et contributions</a>
+      <a href="#" class="toc-h1" data-target="c-t11">XI. Defense et diplomatie</a>
+      <a href="#" class="toc-h1" data-target="c-t12">XII. Etat numerique</a>
+      <a href="#" class="toc-h1" data-target="c-t13">XIII. Banque Nationale Orbitale</a>
+      <a href="#" class="toc-h1" data-target="c-t14">XIV. Nature et environnement</a>
+      <a href="#" class="toc-h1" data-target="c-t15">XV. Revision constitutionnelle</a>
+      <a href="#" class="toc-h1" data-target="c-t16">XVI. Architecture institutionnelle</a>
+      <a href="#" class="toc-h1" data-target="c-annexea">Annexe A : Monsieur Tout-le-Monde</a>
+    </div>
+    <div class="doc-content">
+
+      <div class="doc-section" id="c-preambule">
+        <div class="doc-section-header"><h3>Preambule — Le principe fondateur</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>La cite Alpha Spectrum reconnait que l'etre humain peut etre lucide, responsable et createur, mais aussi fatigue, fragile, errone ou imprevisible.</p>
+          <p>La presente Constitution fixe un ideal de citoyen comme horizon, et un systeme de protection capable d'absorber l'erreur sans humilier ni abandonner.</p>
+          <p><strong>Principes transversaux :</strong> Dignite inconditionnelle — Responsabilite comme confiance — Liberte comme maturite — Erreur comme donnee — Transparence — Systeme plutot que morale — Pedagogie plutot que coercition — Trajectoire plutot que posture — Mediation avant confrontation — Le Peuple legifere, l'Etat execute — Propriete absolue du citoyen — La nature a des droits — Toute solution est une menace potentielle — Nul ne fait carriere du pouvoir — Dissuasion par l'interdependance — Former a penser, pas a obeir.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t1">
+        <div class="doc-section-header"><h3>Titre I — Le portrait du citoyen Alpha Spectrum (L'ideal)</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Article 1 — Le citoyen adulte</p>
+          <p>Le citoyen ideal est conscient de ses droits et de leurs consequences, responsable de sa trajectoire, capable d'arbitrer entre liberte et solidarite. Cet ideal n'est pas une condition d'appartenance — c'est une direction commune.</p>
+          <p class="article-title">Article 2 — La responsabilite comme dignite</p>
+          <p>La responsabilite n'est pas une punition. Elle est une marque de confiance. Un citoyen capable doit pouvoir choisir, comprendre le cout de ses choix, et en assumer les effets ordinaires.</p>
+          <p class="article-title">Article 3 — La liberte comme maturite</p>
+          <p>La liberte n'est pas l'absence de regles. Le citoyen ideal n'optimise pas contre le collectif, n'exige pas l'effacement de ses erreurs, et ne delegue pas systematiquement sa vie au systeme.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t2">
+        <div class="doc-section-header"><h3>Titre II — Le systeme face a l'humain reel (La robustesse)</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Article 4 — Non-abandon</p><p>Nul ne peut etre exclu du socle vital, de la dignite humaine, de l'acces aux urgences, ni de la protection contre l'effondrement.</p>
+          <p class="article-title">Article 5 — L'erreur comme donnee</p><p>L'erreur, l'imprevu, la mauvaise decision sont inevitables. Le systeme encaisse sans rompre.</p>
+          <p class="article-title">Article 6 — Responsabilite graduee</p><p>La responsabilite s'exerce par degres, selon la capacite reelle et la phase de vie.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t3">
+        <div class="doc-section-header"><h3>Titre III — L'architecture sociale</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Article 7 — Les trois etages sociaux</p><p><strong>Socle vital inconditionnel</strong> : urgences, dignite, survie. Aucune condition. Finance par le prelevement automatique. <strong>Solidarite structurelle</strong> : assurance globale payante proposee par le Gouvernement elu + partenaires prives. Souscription volontaire. <strong>Souverainete personnelle</strong> : le citoyen gere lui-meme ses couvertures sur le marche libre.</p>
+          <p class="article-title">Article 8 — Le droit de progresser</p><p>Tout citoyen peut changer de mode de couverture sans stigmatisation. Tous les statuts de travail sont egaux.</p>
+          <p class="article-title">Article 9 — Le socle de decence</p><p>Urgences medicales, abri d'urgence, eau potable, hygiene feminine. Ce n'est pas un revenu — c'est un filet.</p>
+          <p class="article-title">Article 10 — Alimentation et sante</p><p>Sante courante en marche libre. Souscripteurs de la solidarite structurelle couverts globalement. Souverainete personnelle : assurances privees au choix.</p>
+          <p class="article-title">Article 11 — Sante mentale</p><p>Accompagnement via l'Entite Mediatrice. Urgences couvertes par le socle. Suivi long cours : marche libre ou solidarite structurelle selon le choix du citoyen.</p>
+          <p class="article-title">Article 12 — Conge menstruel</p><p>Deux jours par cycle, sur simple declaration, a la charge de l'employeur.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t4">
+        <div class="doc-section-header"><h3>Titre IV — La pedagogie constitutionnelle</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Article 13 — L'ideal n'est jamais impose</p><p>L'Etat montre, explique, rend visible. Le citoyen apprend par l'experience, pas par la honte.</p>
+          <p class="article-title">Article 14 — Le systeme prime sur la morale</p><p>Mecanismes clairs, incitations intelligentes, filets solides.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t5">
+        <div class="doc-section-header"><h3>Titre V — De la transparence et du secret</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Article 15 — Transparence par defaut</p><p>Toutes les actions de l'Etat sont publiques. Canal d'information dedie.</p>
+          <p class="article-title">Article 16 — Secret encadre</p><p>Valide par l'ACI, limite dans le temps, declassifie automatiquement.</p>
+          <p class="article-title">Article 17 — Journal public</p><p>Registre public des operations couvertes, supervise par le College des Sages.</p>
+          <p class="article-title">Article 18 — Medias</p><p>Liberte de publication. Financement et proprietaires publics. Droit de reponse.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t6">
+        <div class="doc-section-header"><h3>Titre VI — Du pouvoir politique</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Article 19 — Le Peuple, source unique</p><p>Le pouvoir provient exclusivement du Peuple. L'Etat execute.</p>
+          <p class="article-title">Article 20 — Democratie liquide</p><p>Vote direct ou delegation par categorie. Protocole Democratique separe du DAO.</p>
+          <p class="article-title">Article 21 — Delegation encadree</p><p>Revocable, une categorie max, plafond 0.5%, delai de 5 ans entre categories. Transparente.</p>
+          <p class="article-title">Article 22 — Votes indeleguables</p><p>Constitution, budget, libertes (quorum 80%). Protocoles, defense eco (quorum 60%). Procedure en 3 etapes si echec.</p>
+          <p class="article-title">Article 23 — Espaces Civiques</p><p>Lieux neutres de debat et de vote. Supervises par l'Entite Mediatrice.</p>
+          <p class="article-title">Article 24 — Initiative citoyenne</p><p>5% des signatures, accompagnement Academie, test local optionnel, portee constitutionnelle.</p>
+          <p class="article-title">Article 25 — Anti-concentration de pouvoir</p><p>Aucune entite ne peut depasser le pouvoir du Peuple.</p>
+          <p class="article-title">Article 26 — Gouvernement elu</p><p>Execute les lois, gere les secteurs vitaux, 4 ans, revocable.</p>
+          <p class="article-title">Article 27 — Rotation et carriere</p><p>Mandats limites, non renouvelables. Rotation echelonnee par tiers. Deux rythmes (long et court).</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t7">
+        <div class="doc-section-header"><h3>Titre VII — Du tirage au sort civique</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Article 28 — Principe</p><p>Controle, mediation et surveillance pourvus par tirage au sort. Ne peut etre remplace sans modification constitutionnelle.</p>
+          <p class="article-title">Article 29 — Deroulement</p><p>4 etapes : inscription volontaire, formation generale, specialisation + validation par les pairs, tirage public et transparent.</p>
+          <p class="article-title">Article 30 — Academie Civique</p><p>Concoit les formations, gere les viviers et les tirages. Forme et organise, ne choisit pas. Code public, auditee.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t8">
+        <div class="doc-section-header"><h3>Titre VIII — Institutions de controle et mediation</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Article 31 — College des Sages</p><p>Consultatif. Eclaire, alerte, propose. 7 ans, tirage au sort, rotation par tiers. Supervise le secret et la diplomatie. Sous-conseils locaux possibles. Controle par : revocation populaire, rotation, audit par l'Autorite Technique.</p>
+          <p class="article-title">Article 32 — Autorite Civile Independante</p><p>Valide le secret d'Etat. Supervise les enquetes. 5 ans, tirage au sort.</p>
+          <p class="article-title">Article 33 — Entite Mediatrice</p><p>Systeme nerveux de la cite. Mediation, diagnostic civique, voix du Peuple. 5 ans, tirage au sort.</p>
+          <p class="article-title">Article 34 — Donnees de la Mediatrice</p><p>Agregees et anonymisees. Acces par vote populaire indeleguable. Demande externe uniquement.</p>
+          <p class="article-title">Article 35 — Autorite Technique et d'Audit</p><p>Deux branches separees (technique + audit). 3 ans, rotation par tiers/an. Code 100% public.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t9">
+        <div class="doc-section-header"><h3>Titre IX — De la justice</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Articles 36-43</p>
+          <p>Justice independante et neutre. Mediation obligatoire avant tribunal. Infractions fondamentales imprescriptibles. Justice hybride : reparation (infractions mineures), severite (graves), exclusion (extremes). Criminalite organisee : detection algorithmique, double verrou, souverainete judiciaire absolue. Droit total a la defense. Execution via protocole DAO. Police sous controle du Peuple.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t10">
+        <div class="doc-section-header"><h3>Titre X — De l'economie et des contributions</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Articles 44-56</p>
+          <p>Marche libre et concurrentiel. Secteurs vitaux geres par le Gouvernement. Anti-monopole. Propriete privee absolue. Propriete intellectuelle courte. Contribution obligatoire au socle vital uniquement (prelevement automatique sur transactions). Solidarite structurelle : assurance globale payante proposee par l'Etat + partenaires prives, financee par les cotisations des souscripteurs. Au-dela du socle : choix entre souverainete personnelle (marche libre) ou solidarite structurelle (couverture Etat). Education de base financee par le socle. Monnaie unique BNO. Credit separe. Libre-echange avec conditions pour non-citoyens.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t11">
+        <div class="doc-section-header"><h3>Titre XI — Defense et diplomatie</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Articles 56-61</p>
+          <p>Defense limitee. Diplomatie transparente a retardement. Dissuasion financiere (gel des coffres, pas de saisie). Diversification strategique. Neutralite et non-alignement. Relations bilaterales exclusivement, reciprocite commerciale.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t12">
+        <div class="doc-section-header"><h3>Titre XII — De l'Etat numerique</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Articles 62-65</p>
+          <p>ID numerique souveraine des la naissance. Donnees personnelles = propriete du citoyen (tracabilite des acces). Etat comme interface silencieuse. Protocole democratique : blockchain souveraine, vote a distance, code public, MAJ par vote indeleguable.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t13">
+        <div class="doc-section-header"><h3>Titre XIII — De la Banque Nationale Orbitale (BNO)</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Articles 66-77</p>
+          <p><strong>Nature :</strong> Sanctuaire financier. Stocke, protege, replique. Pas une banque commerciale.</p>
+          <p><strong>3 couches :</strong> BNO (coeur/stockage) — Protocole DAO (validation/prelevement/detection) — Gateways (interface monde reel).</p>
+          <p><strong>Flux :</strong> Depot, retrait, transfert, paiement, justice, heritage (pas de taxe), dormance (pas de prelevement), gel etranger (pas de saisie).</p>
+          <p><strong>Gouvernance :</strong> Autorite Technique et d'Audit, code public, interdiction de concentration, souverainete absolue, resilience en cas de crise.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t14">
+        <div class="doc-section-header"><h3>Titre XIV — Nature et environnement</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Articles 78-82</p>
+          <p>Personnalite juridique de la nature (par vote du Peuple). Gardiens designes par tirage au sort, veto suspensif sur l'urbanisme. Ressources naturelles au cas par cas. Energie en marche libre. Urbanisme sous controle du Peuple. Capsules de survie.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t15">
+        <div class="doc-section-header"><h3>Titre XV — Revision de la Constitution</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p class="article-title">Article 83</p>
+          <p>Proposition par le Peuple, le College ou le Gouvernement. Debat public. Vote indeleguable a 80%. Impossible de supprimer le socle vital, la dignite, le non-abandon ou la transparence.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-t16">
+        <div class="doc-section-header"><h3>Titre XVI — Architecture institutionnelle</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>Tableau recapitulatif des 24 institutions, leurs roles, et leur rapport au citoyen. Voir l'onglet <strong>Vue Macro</strong> pour la version visuelle.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="c-annexea">
+        <div class="doc-section-header"><h3>Annexe A — Monsieur Tout-le-Monde : parcours de vie</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p><strong>Naissance</strong> — ID souveraine, coffre BNO, socle vital inconditionnel.</p>
+          <p><strong>Enfance</strong> — Ecole publique : fondamentaux + fonctionnement du systeme + pensee critique. "Ce systeme est le meilleur que nous ayons trouve, et c'est a toi de l'ameliorer."</p>
+          <p><strong>Adolescence</strong> — Cout reel des choses, visite d'un Espace Civique, confrontation d'idees. "On ne lui dit pas 'fais confiance' — on lui montre comment verifier."</p>
+          <p><strong>Entree adulte</strong> — Juridiquement responsable. Heritage designe. Contribution automatique. Premier vote indeleguable.</p>
+          <p><strong>Vie active</strong> — Travail, paiement via Gateway, prelevement auto. Entrepreneuriat possible, credit disponible.</p>
+          <p><strong>Engagement civique</strong> — Deux chemins legitimes : citoyen serein (delegue + vote ponctuellement) ou citoyen explorateur (propose, challenge, debat).</p>
+          <p><strong>Conflit</strong> — Entite Mediatrice d'abord. Justice en recours.</p>
+          <p><strong>Accident de vie</strong> — Couvert par la solidarite structurelle (si souscrit) ou par tes assurances privees. Le socle vital reste la dans tous les cas.</p>
+          <p><strong>Rebond</strong> — Paliers progressifs vers plus de choix et de liberte.</p>
+          <p><strong>Vieillesse</strong> — Protege, accompagne, respecte.</p>
+          <p><strong>Deces</strong> — Transfert automatique aux heritiers. Pas de taxe.</p>
+          <p style="color:#8b8bff; font-style:italic; margin-top:0.8rem;">"Nous attendons le meilleur de toi. Mais nous avons prevu le pire, pour que tu n'aies pas peur de vivre."</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ============ VUE CHARTE ============ -->
+<div class="view" id="view-charte">
+  <div class="view-title">Charte Citoyenne Alpha Spectrum</div>
+  <div class="view-subtitle">Tout ce que tu dois savoir pour vivre, comprendre et participer — Cliquer pour deplier</div>
+
+  <div class="doc-toc">
+    <div class="doc-sidebar" id="charte-sidebar">
+      <a href="#" class="toc-h1" data-target="ch-intro">Ce que tu tiens entre les mains</a>
+      <a href="#" class="toc-h1" data-target="ch-droits">Ce que la cite te garantit</a>
+      <a href="#" class="toc-h2" data-target="ch-droits">Socle vital, solidarite, liberte</a>
+      <a href="#" class="toc-h1" data-target="ch-fonctionnement">Comment fonctionne ta cite</a>
+      <a href="#" class="toc-h2" data-target="ch-fonctionnement">Democratie, votes, initiatives</a>
+      <a href="#" class="toc-h1" data-target="ch-argent">Ton argent et ton coffre</a>
+      <a href="#" class="toc-h1" data-target="ch-gardiens">Qui veille sur le systeme</a>
+      <a href="#" class="toc-h1" data-target="ch-justice">Si tu as un probleme avec la loi</a>
+      <a href="#" class="toc-h1" data-target="ch-numerique">Ta vie numerique</a>
+      <a href="#" class="toc-h1" data-target="ch-attentes">Ce que la cite attend de toi</a>
+      <a href="#" class="toc-h1" data-target="ch-adresser">A qui t'adresser</a>
+      <a href="#" class="toc-h1" data-target="ch-transparence">La transparence</a>
+      <a href="#" class="toc-h1" data-target="ch-nature">La nature a des droits</a>
+      <a href="#" class="toc-h1" data-target="ch-monde">Alpha Spectrum et le monde</a>
+      <a href="#" class="toc-h1" data-target="ch-fin">Le mot de la fin</a>
+    </div>
+    <div class="doc-content">
+
+      <div class="doc-section" id="ch-intro">
+        <div class="doc-section-header"><h3>Ce que tu tiens entre les mains</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>Cette Charte est ton guide. Elle raconte comment fonctionne Alpha Spectrum : ce que la cite te garantit, ce qu'elle attend de toi, comment ton argent est protege, comment tu votes, et a qui t'adresser.</p>
+          <p>Elle ne remplace pas la Constitution — elle la traduit. Pour ta vie quotidienne, cette Charte suffit.</p>
+          <p>Alpha Spectrum repose sur une idee simple : <strong>un bon systeme vaut mieux qu'un bon sermon</strong>. On ne te demande pas d'etre parfait. On a construit un systeme qui fonctionne meme quand tu te trompes.</p>
+          <p style="color:#8b8bff; font-style:italic;">"Nous attendons le meilleur de toi. Mais nous avons prevu le pire, pour que tu n'aies pas peur de vivre."</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-droits">
+        <div class="doc-section-header"><h3>Ce que la cite te garantit, sans condition</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>Quoi qu'il arrive — le <strong>socle vital</strong> est la. Il n'est pas lie a ton merite. Il est la parce que tu es humain.</p>
+          <p>Le socle te garantit : soins d'urgence, abri d'urgence, eau potable, hygiene feminine, justice et mediation, education de base. Ce n'est pas un revenu — c'est un filet.</p>
+          <p><strong>La solidarite structurelle</strong> : si tu ne veux pas ou ne sais pas gerer toi-meme tes couvertures, tu peux souscrire a l'assurance globale proposee par le Gouvernement elu en partenariat avec des organismes prives. C'est payant, fiable, et audite par les organismes de controle.</p>
+          <p><strong>Ta souverainete personnelle</strong> : si tu preferes gerer toi-meme, c'est toi qui choisis. Tu selectionnes tes assurances, ta mutuelle, ta retraite sur le marche libre. C'est a la carte — tu es libre et tu assumes.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-fonctionnement">
+        <div class="doc-section-header"><h3>Comment fonctionne ta cite</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>Alpha Spectrum est une democratie ou le Peuple est la source unique du pouvoir. Tu votes les lois directement ou par delegation. L'Etat les execute.</p>
+          <p><strong>Democratie liquide :</strong> sur chaque sujet, tu votes ou tu delegues a quelqu'un de confiance. Delegation revocable a tout moment, plafonnee, transparente.</p>
+          <p><strong>Votes indeleguables :</strong> Constitution, budget, libertes fondamentales — tu te prononces personnellement. En Espace Civique ou a distance.</p>
+          <p><strong>Initiative citoyenne :</strong> 5% des signatures suffisent pour proposer une loi. L'Academie Civique t'aide gratuitement.</p>
+          <p><strong>Le gouvernement :</strong> elu tous les 4 ans, execute les lois, revocable par vote populaire. Un executant, pas un patron.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-argent">
+        <div class="doc-section-header"><h3>Ton argent et ton coffre</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>Ton coffre BNO est un <strong>sanctuaire</strong>. Personne ne peut y toucher sauf la justice d'Alpha Spectrum.</p>
+          <p>Tu interagis via des <strong>Gateways</strong> — entreprises certifiees en concurrence. Tes contributions sont prelevees automatiquement et tu vois tout.</p>
+          <p>Heritage protege, transfert automatique, pas de taxe. Si tu veux emprunter : institutions de credit separees.</p>
+          <p>Le systeme n'empeche pas le risque — il empeche le mensonge sur le risque.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-gardiens">
+        <div class="doc-section-header"><h3>Qui veille sur le systeme</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p><strong>L'Entite Mediatrice :</strong> systeme nerveux de la cite. Resout les conflits, sonde les besoins, alerte.</p>
+          <p><strong>Le College des Sages :</strong> eclaire, alerte, propose. Controle par : revocation populaire, tirage au sort, rotation par tiers, audit.</p>
+          <p><strong>L'Autorite Civile Independante :</strong> valide le secret d'Etat, supervise les enquetes. Verrou anti-surveillance.</p>
+          <p><strong>L'Autorite Technique et d'Audit :</strong> deux branches (maintenance + audit du protocole DAO). Code public.</p>
+          <p><strong>L'Autorite de Regulation :</strong> anti-monopole, audite les Gateways, saisit la justice.</p>
+          <p><strong>Les Gardiens de la Nature :</strong> defendent les entites naturelles protegees. Veto suspensif sur l'urbanisme.</p>
+          <p>Tous designes par <strong>tirage au sort</strong> (volontaires formes, pairs validant, tirage public). Mandats limites, non renouvelables.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-justice">
+        <div class="doc-section-header"><h3>Si tu as un probleme avec la loi</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p><strong>D'abord la mediation</strong> (gratuite via l'Entite Mediatrice).</p>
+          <p><strong>Infractions mineures :</strong> reparation (travail, suivi psychologique, mediation auteur/victime).</p>
+          <p><strong>Infractions graves :</strong> eloignement, confiscation via DAO, interdiction de fonctions.</p>
+          <p><strong>Cas extremes :</strong> perte de citoyennete (Justice + vote du Peuple).</p>
+          <p>Dans tous les cas : droit a un avocat, proces impartial, acces total au dossier.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-numerique">
+        <div class="doc-section-header"><h3>Ta vie numerique</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>ID souveraine des la naissance. Tes donnees t'appartiennent. Chaque acces est trace. L'Etat est une interface silencieuse qui se fait oublier.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-attentes">
+        <div class="doc-section-header"><h3>Ce que la cite attend de toi</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p><strong>Contribuer :</strong> prelevement automatique au socle vital. Non negociable.</p>
+          <p><strong>Participer :</strong> votes indeleguables surtout. Deleguer ou voter directement pour le reste.</p>
+          <p><strong>Assumer tes choix :</strong> comprendre le cout, en porter les effets. C'est une marque de confiance.</p>
+          <p><strong>Respecter le cadre :</strong> ne pas optimiser contre le collectif.</p>
+          <p>Deux chemins legitimes : citoyen serein ou citoyen explorateur. La cite a besoin des deux.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-adresser">
+        <div class="doc-section-header"><h3>A qui t'adresser</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p><strong>Conflit avec un voisin, commercant, institution :</strong> L'Entite Mediatrice</p>
+          <p><strong>Doute sur une derive institutionnelle :</strong> Le College des Sages</p>
+          <p><strong>Suspicion de monopole ou abus :</strong> L'Autorite de Regulation</p>
+          <p><strong>Besoin d'urgence (sante, abri) :</strong> Le socle vital — acces direct</p>
+          <p><strong>Envie de proposer une loi :</strong> L'Academie Civique (accompagnement)</p>
+          <p><strong>Comprendre un vote en cours :</strong> Un Espace Civique</p>
+          <p><strong>Probleme avec tes donnees :</strong> L'Etat numerique (interface)</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-transparence">
+        <div class="doc-section-header"><h3>La transparence, partout</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>Tout ce que fait l'Etat est public. Le secret est limite dans le temps et valide par l'ACI. Les medias sont libres mais doivent afficher leurs financements.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-nature">
+        <div class="doc-section-header"><h3>La nature a des droits</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>Forets, fleuves, ecosystemes peuvent avoir une personnalite juridique. Chaque entite protegee a un Gardien (tire au sort) qui peut suspendre un projet d'urbanisme pour forcer un debat. Le Peuple tranche en dernier recours.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-monde">
+        <div class="doc-section-header"><h3>Alpha Spectrum et le monde</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>Etat neutre. Pas d'organisation internationale. Relations bilaterales, reciprocite. Dissuasion par les avoirs etrangers dans la BNO. Defense limitee au territoire et aux citoyens.</p>
+        </div>
+      </div>
+
+      <div class="doc-section" id="ch-fin">
+        <div class="doc-section-header"><h3>Le mot de la fin</h3><span class="chevron">▶</span></div>
+        <div class="doc-section-body">
+          <p>Alpha Spectrum ne te demande pas de croire au systeme. Elle te demande de le comprendre, de l'utiliser, et de le remettre en question.</p>
+          <p>Le systeme est le meilleur que nous ayons trouve. C'est a toi de l'ameliorer.</p>
+          <p style="color:#8b8bff; font-style:italic;">"Le cap inspire. La structure protege. La dignite demeure."</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// Tab navigation
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('view-' + tab.dataset.view).classList.add('active');
+  });
+});
+
+// Tooltip data
+const tooltipData = {
+  peuple: { title: 'Le Peuple', role: 'Source unique du pouvoir', detail: 'Vote les lois (directement ou par delegation), elit le gouvernement, amende la Constitution, revoque toute institution.' },
+  sages: { title: 'College des Sages', role: 'Consultatif — Tirage au sort, 7 ans', detail: 'Eclaire, alerte, propose. Aucun pouvoir executif. Supervise le secret d\'Etat et la diplomatie. Peut constituer des sous-conseils locaux.' },
+  aci: { title: 'Autorite Civile Independante', role: 'Controle — Tirage au sort, 5 ans', detail: 'Valide le secret d\'Etat. Supervise les enquetes sur les citoyens (double verrou avec la Justice). Verrou anti-surveillance.' },
+  mediatrice: { title: 'Entite Mediatrice', role: 'Systeme nerveux — Tirage au sort, 5 ans', detail: 'Mediation des conflits, diagnostic civique continu, voix du Peuple. Gere aussi les conflits de desinformation et les echecs de quorum.' },
+  techaudit: { title: 'Autorite Technique et d\'Audit', role: 'Technique — Tirage au sort, 3 ans', detail: 'Deux branches separees : maintenance du protocole DAO + audit independant. Code 100% public. Interdiction de double appartenance.' },
+  academie: { title: 'Academie Civique', role: 'Formation — Tirage au sort, 5 ans', detail: 'Concoit et dispense les formations civiques. Gere les viviers de qualifies et la logistique des tirages au sort. Forme, ne choisit pas.' },
+  gardiens: { title: 'Gardiens de la Nature', role: 'Defense de la nature — Tirage au sort, 5 ans', detail: 'Representent les entites naturelles dotees de droits. Veto suspensif sur l\'urbanisme. Forcent le debat, ne bloquent pas.' },
+  gouvernement: { title: 'Gouvernement elu', role: 'Executif — Election, 4 ans', detail: 'Execute les lois du Peuple. Gere les secteurs vitaux avec obligation de resultat. Revocable par vote populaire. Ne legifere pas.' },
+  justice: { title: 'Justice', role: 'Independante — Hybride (concours + tirage)', detail: 'Applique les lois, ne les cree pas. Systeme hybride : reparation pour les infractions mineures, severite pour les graves, exclusion pour les cas extremes.' },
+  police: { title: 'Police nationale', role: 'Securite — Cadre predefini par le Peuple', detail: 'Execute dans le cadre defini par la loi. Rend compte a la justice. Ne peut pas declencher d\'enquete de sa propre initiative.' },
+  regulation: { title: 'Autorite de Regulation', role: 'Anti-monopole — Independante', detail: 'Surveille les concentrations. Audite les Gateways. Saisit la justice. Independante de l\'Etat et du gouvernement.' },
+  espaces: { title: 'Espaces Civiques', role: 'Debat et vote — Finances par le socle', detail: 'Lieux physiques neutres pour comprendre les enjeux, debattre, et voter. Aucune activite commerciale ni partisane autorisee.' },
+  education: { title: 'Systeme educatif', role: 'Education de base — Finance par le socle', detail: 'Pensee critique, citoyennete, experimentation. Forme a penser, pas a obeir. En concurrence avec le prive.' },
+  bno: { title: 'BNO (Coeur)', role: 'Stockage pur — Sanctuaire', detail: 'Stocke, protege, replique sur satellites. Aucun flux direct, aucun acces humain. Inviolable sauf justice d\'Alpha Spectrum.' },
+  dao: { title: 'Protocole DAO', role: 'Cerveau financier — Automatique', detail: 'Valide les transactions, preleve les contributions au socle, detecte les schemas suspects. Regles votees par le Peuple. Code public.' },
+  gateways: { title: 'Gateways', role: 'Interface monde reel — Concurrence', detail: 'Depots, retraits, paiements. Chaine de propriete publique. Dirigeants responsables penalement. Soumises a l\'anti-monopole.' },
+  protodemo: { title: 'Protocole Democratique', role: 'Infrastructure de vote — Separe du DAO', detail: 'Blockchain souveraine dediee aux votes et delegations. Code public. MAJ par vote indeleguable du Peuple.' },
+  credit: { title: 'Institutions de credit', role: 'Prets — Separees', detail: 'Pretent de l\'argent. Totalement separees de la BNO (stockage) et des Gateways (paiement). Soumises a l\'Autorite de Regulation.' },
+  socle: { title: 'Socle vital', role: 'Protection inconditionnelle', detail: 'Urgences, dignite, education, justice, mediation, Espaces Civiques, securite. Inconditionnel. Finance par le prelevement automatique.' },
+  solidarite: { title: 'Solidarite structurelle', role: 'Assurance d\'Etat — Payante', detail: 'Couverture globale proposee par le Gouvernement elu en partenariat avec des organismes prives. Pour ceux qui ne veulent pas ou ne savent pas gerer eux-memes leurs couvertures. Auditee par les organismes de controle.' },
+  defense: { title: 'Forces de defense', role: 'Usage strictement encadre', detail: 'Protection du territoire et des citoyens uniquement. Protection d\'allie par vote populaire. Jamais d\'agression.' },
+};
+
+// Tooltip
+const tooltip = document.getElementById('tooltip');
+document.querySelectorAll('.node').forEach(node => {
+  node.addEventListener('mouseenter', (e) => {
+    const id = node.dataset.id;
+    const data = tooltipData[id];
+    if (!data) return;
+    tooltip.innerHTML = `<h4>${data.title}</h4><div class="tt-role">${data.role}</div><div class="tt-detail">${data.detail}</div>`;
+    tooltip.classList.add('show');
+  });
+  node.addEventListener('mousemove', (e) => {
+    const x = e.clientX + 16;
+    const y = e.clientY + 16;
+    const maxX = window.innerWidth - 340;
+    const maxY = window.innerHeight - 200;
+    tooltip.style.left = Math.min(x, maxX) + 'px';
+    tooltip.style.top = Math.min(y, maxY) + 'px';
+  });
+  node.addEventListener('mouseleave', () => {
+    tooltip.classList.remove('show');
+  });
+});
+
+// Collapsible document sections
+document.querySelectorAll('.doc-section-header').forEach(header => {
+  header.addEventListener('click', () => {
+    const body = header.nextElementSibling;
+    if (body && body.classList.contains('doc-section-body')) {
+      header.classList.toggle('open');
+      body.classList.toggle('open');
+    }
+  });
+});
+
+// Sidebar navigation for document views
+document.querySelectorAll('.doc-sidebar a[data-target]').forEach(link => {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    const targetId = link.dataset.target;
+    const section = document.getElementById(targetId);
+    if (!section) return;
+    // Mark sidebar link active
+    link.closest('.doc-sidebar').querySelectorAll('a').forEach(a => a.classList.remove('active'));
+    link.classList.add('active');
+    // Open the section if closed
+    const header = section.querySelector('.doc-section-header');
+    const body = section.querySelector('.doc-section-body');
+    if (header && body) {
+      header.classList.add('open');
+      body.classList.add('open');
+    }
+    // Scroll into view
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+</script>
+
+</body>
+</html>
